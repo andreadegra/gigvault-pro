@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   Maximize2,
   Minimize2,
@@ -12,6 +12,8 @@ import {
   ZoomOut,
   ArrowLeft,
   Guitar,
+  Play,
+  Pause,
 } from "lucide-react";
 import { Setlist, SongItem, loadStoreData, saveStoreData } from "@/lib/storage";
 
@@ -20,6 +22,13 @@ interface LyricsManagerProps {
   initialSongId: string | null;
   onBackToSetlist: () => void;
 }
+
+const SCROLL_SPEEDS = [
+  { level: 1, label: "1x", pxPerTick: 0.4 },
+  { level: 2, label: "2x", pxPerTick: 0.8 },
+  { level: 3, label: "3x", pxPerTick: 1.4 },
+  { level: 4, label: "4x", pxPerTick: 2.2 },
+];
 
 export default function LyricsManager({
   initialSetlistId,
@@ -33,6 +42,11 @@ export default function LyricsManager({
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [fontSize, setFontSize] = useState<number>(20);
   const [loaded, setLoaded] = useState<boolean>(false);
+
+  const [isScrolling, setIsScrolling] = useState<boolean>(false);
+  const [scrollSpeed, setScrollSpeed] = useState<number>(2);
+  const lyricsBoxRef = useRef<HTMLDivElement | null>(null);
+  const scrollRemainderRef = useRef<number>(0);
 
   useEffect(() => {
     loadStoreData<Setlist[]>("setlists", []).then((data) => {
@@ -49,6 +63,36 @@ export default function LyricsManager({
       setLoaded(true);
     });
   }, [initialSetlistId, initialSongId]);
+
+  useEffect(() => {
+    setIsScrolling(false);
+    scrollRemainderRef.current = 0;
+    if (lyricsBoxRef.current) {
+      lyricsBoxRef.current.scrollTop = 0;
+    }
+  }, [songId, mode]);
+
+  useEffect(() => {
+    if (!isScrolling || mode !== "read") return;
+    const speedObj =
+      SCROLL_SPEEDS.find((s) => s.level === scrollSpeed) || SCROLL_SPEEDS[1];
+
+    const timer = window.setInterval(() => {
+      const el = lyricsBoxRef.current;
+      if (!el) return;
+      scrollRemainderRef.current += speedObj.pxPerTick;
+      const step = Math.floor(scrollRemainderRef.current);
+      if (step >= 1) {
+        el.scrollTop += step;
+        scrollRemainderRef.current -= step;
+      }
+      if (el.scrollTop + el.clientHeight >= el.scrollHeight - 2) {
+        setIsScrolling(false);
+      }
+    }, 30);
+
+    return () => clearInterval(timer);
+  }, [isScrolling, scrollSpeed, mode]);
 
   const persistSetlists = (updated: Setlist[]) => {
     setSetlists(updated);
@@ -104,17 +148,16 @@ export default function LyricsManager({
   }
 
   const containerClass = isFullscreen
-    ? "fixed inset-0 z-50 bg-zinc-950 flex flex-col p-4 md:p-6 overflow-y-auto"
-    : "space-y-4 pb-20";
-
+    ? "fixed inset-0 z-50 bg-zinc-950 flex flex-col p-3 md:p-5 overflow-hidden"
+    : "space-y-3 pb-20";
   return (
     <div className={containerClass}>
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-zinc-800 bg-zinc-900/80 p-3 shrink-0">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-zinc-800 bg-zinc-900/80 p-2.5 shrink-0">
         <div className="flex items-center gap-2 min-w-0 flex-1">
           {!isFullscreen && (
             <button
               onClick={onBackToSetlist}
-              className="shrink-0 flex items-center gap-1 rounded-xl bg-zinc-800 hover:bg-zinc-700 px-3 py-2 text-xs font-semibold text-zinc-200 border border-zinc-700"
+              className="shrink-0 flex items-center gap-1 rounded-xl bg-zinc-800 hover:bg-zinc-700 px-2.5 py-2 text-xs font-semibold text-zinc-200 border border-zinc-700"
             >
               <ArrowLeft className="h-3.5 w-3.5" /> Scaletta
             </button>
@@ -133,7 +176,7 @@ export default function LyricsManager({
           </select>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             onClick={goPrev}
             disabled={songIndex <= 0}
@@ -202,30 +245,65 @@ export default function LyricsManager({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 px-1 shrink-0">
-        <h2 className="text-xl md:text-2xl font-black text-white">
-          <span className="text-amber-500 font-mono mr-2">{songIndex + 1}.</span>
-          {activeSong.title}
-        </h2>
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="rounded-lg bg-amber-500/15 border border-amber-500/30 px-2.5 py-1 font-bold text-amber-400">
-            Tonalità: {activeSong.musicalKey || "N/D"}
-          </span>
-          <span className="rounded-lg bg-zinc-800 px-2.5 py-1 font-mono text-zinc-200">
-            {activeSong.bpm} BPM
-          </span>
-          {activeSong.instrumentNote && (
-            <span className="flex items-center gap-1 rounded-lg bg-sky-500/15 border border-sky-500/30 px-2.5 py-1 font-semibold text-sky-300">
-              <Guitar className="h-3.5 w-3.5" /> {activeSong.instrumentNote}
+      {mode === "read" && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-2 shrink-0">
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setIsScrolling(!isScrolling)}
+              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-black transition ${
+                isScrolling
+                  ? "bg-red-500 text-white"
+                  : "bg-emerald-500 text-zinc-950 hover:bg-emerald-400"
+              }`}
+            >
+              {isScrolling ? (
+                <>
+                  <Pause className="h-3.5 w-3.5 fill-current" /> PAUSA SCROLL
+                </>
+              ) : (
+                <>
+                  <Play className="h-3.5 w-3.5 fill-current" /> AUTO-SCROLL
+                </>
+              )}
+            </button>
+
+            <div className="flex items-center gap-1">
+              {SCROLL_SPEEDS.map((sp) => (
+                <button
+                  key={sp.level}
+                  onClick={() => setScrollSpeed(sp.level)}
+                  className={`rounded-lg px-2.5 py-1 font-mono text-xs font-bold transition ${
+                    scrollSpeed === sp.level
+                      ? "bg-amber-500 text-zinc-950"
+                      : "bg-zinc-800 text-zinc-400 hover:text-white"
+                  }`}
+                >
+                  {sp.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 text-xs">
+            <span className="font-bold text-white truncate max-w-[160px] sm:max-w-xs">
+              {songIndex + 1}. {activeSong.title}
             </span>
-          )}
+            {activeSong.musicalKey && activeSong.musicalKey !== "-" && (
+              <span className="rounded bg-amber-500/15 px-2 py-0.5 font-bold text-amber-400">
+                {activeSong.musicalKey}
+              </span>
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
       {mode === "read" ? (
         <div
-          style={{ fontSize: `${fontSize}px`, lineHeight: 1.6 }}
-          className="flex-1 rounded-2xl bg-zinc-950 border border-zinc-800 p-4 md:p-6 font-sans whitespace-pre-wrap overflow-y-auto"
+          ref={lyricsBoxRef}
+          style={{ fontSize: `${fontSize}px`, lineHeight: 1.65 }}
+          className={`rounded-2xl bg-zinc-950 border border-zinc-800 p-4 md:p-6 font-sans whitespace-pre-wrap overflow-y-auto ${
+            isFullscreen ? "flex-1" : "h-[65vh]"
+          }`}
         >
           {!activeSong.lyricsAndNotes || !activeSong.lyricsAndNotes.trim() ? (
             <div className="text-center py-12 space-y-3">
@@ -240,25 +318,33 @@ export default function LyricsManager({
               </button>
             </div>
           ) : (
-            activeSong.lyricsAndNotes.split("\n").map((line, i) => {
-              const trimmed = line.trim();
-              const isNote = trimmed.startsWith("[") || trimmed.startsWith("#");
-              if (isNote) {
+            <div className="pb-48">
+              {activeSong.instrumentNote && (
+                <div className="mb-4 inline-flex items-center gap-1.5 rounded-lg bg-sky-500/15 border border-sky-500/30 px-3 py-1 text-xs font-semibold text-sky-300">
+                  <Guitar className="h-3.5 w-3.5" /> {activeSong.instrumentNote}
+                </div>
+              )}
+
+              {activeSong.lyricsAndNotes.split("\n").map((line, i) => {
+                const trimmed = line.trim();
+                const isNote = trimmed.startsWith("[") || trimmed.startsWith("#");
+                if (isNote) {
+                  return (
+                    <div
+                      key={i}
+                      className="my-1.5 inline-block rounded-md bg-amber-500/20 border-l-4 border-amber-500 px-2.5 py-0.5 font-mono text-[0.82em] font-bold text-amber-300"
+                    >
+                      {line}
+                    </div>
+                  );
+                }
                 return (
-                  <div
-                    key={i}
-                    className="my-1.5 inline-block rounded-md bg-amber-500/20 border-l-4 border-amber-500 px-2.5 py-0.5 font-mono text-[0.82em] font-bold text-amber-300"
-                  >
+                  <div key={i} className="text-zinc-100 min-h-[1.2em]">
                     {line}
                   </div>
                 );
-              }
-              return (
-                <div key={i} className="text-zinc-100 min-h-[1.2em]">
-                  {line}
-                </div>
-              );
-            })
+              })}
+            </div>
           )}
         </div>
       ) : (
