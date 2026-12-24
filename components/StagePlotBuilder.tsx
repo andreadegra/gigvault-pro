@@ -17,6 +17,8 @@ import {
   Search,
   Maximize2,
   Minimize2,
+  MapPin,
+  ListOrdered,
 } from "lucide-react";
 import { loadStoreData, saveStoreData } from "@/lib/storage";
 
@@ -68,7 +70,6 @@ export interface StageSetup {
   channels: InputChannel[];
   monitors: MonitorSend[];
 }
-
 const INSTRUMENT_CATEGORIES: {
   key: Exclude<InstrumentIconType, "auto">;
   label: string;
@@ -135,7 +136,6 @@ function InstrumentGlyph({ type, className = "h-4 w-4" }: { type: Exclude<Instru
           <path d="M12.5 10.5l-1.8-1.2-2.2 2.2 1.1 1.6c-1.6.5-3.2 1.8-4 3.4-.8 1.6-.2 3.4 1.1 4.4 1.3 1 3.2.8 4.5-.5 1.3-1.3 1.9-2.9 2.1-4.5l1.6 1.1 2.2-2.2-1.2-1.8-3.4-2.5z" />
         </svg>
       );
-
     case "acoustic":
       return (
         <svg viewBox="0 0 24 24" fill="currentColor" className={className}>
@@ -203,11 +203,12 @@ const DEFAULT_SETUPS: StageSetup[] = [
     monitors: [],
   },
 ];
-
 export default function StagePlotBuilder() {
   const [setups, setSetups] = useState<StageSetup[]>(DEFAULT_SETUPS);
   const [activeId, setActiveId] = useState<string>("setup-master");
   const [loaded, setLoaded] = useState<boolean>(false);
+  const [activeTab, setActiveTab] = useState<"map" | "channels" | "aux">("map");
+
   const [draggingNodeId, setDraggingNodeId] = useState<string | null>(null);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [expandedStage, setExpandedStage] = useState<boolean>(false);
@@ -264,7 +265,6 @@ export default function StagePlotBuilder() {
       nodes: activeSetup.nodes.map((n) => (n.id === id ? { ...n, ...patch } : n)),
     });
   };
-
   const getNextFreeCoordinates = (existingNodes: StageNode[]) => {
     const slots = [
       { x: 35, y: 45 },
@@ -331,7 +331,6 @@ export default function StagePlotBuilder() {
       ),
     });
   };
-
   const confirmAddMusician = () => {
     const catObj = INSTRUMENT_CATEGORIES.find((c) => c.key === newCategory);
     const finalLabel = newLabel.trim() || catObj?.defaultName || "Strumento";
@@ -403,7 +402,6 @@ export default function StagePlotBuilder() {
       .map((c, idx) => ({ ...c, channelNum: idx + 1 }));
     updateCurrent({ channels: filtered });
   };
-
   const addMonitor = () => {
     const nextNum = activeSetup.monitors.length + 1;
     const alreadyAssigned = new Set(activeSetup.monitors.map((m) => m.targetNodeLabel));
@@ -448,7 +446,7 @@ export default function StagePlotBuilder() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {/* BARRA CONTROLLI SETUP & STAMPA PDF */}
       <div className="no-print flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-3.5">
         <div className="flex flex-wrap items-center gap-2">
@@ -488,7 +486,6 @@ export default function StagePlotBuilder() {
           <Printer className="h-4 w-4" /> PDF FONICO
         </button>
       </div>
-
       {/* INTESTAZIONE SCHEDA TECNICA */}
       <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -524,8 +521,50 @@ export default function StagePlotBuilder() {
         </div>
       </div>
 
-      {/* PIANTA DEL PALCO CON MENU CATEGORIE + LEGENDA */}
-      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3">
+      {/* BARRA DI NAVIGAZIONE A SCHEDE (MAPPA / INPUT LIST / AUX LIST) */}
+      <div className="no-print grid grid-cols-3 gap-1.5 rounded-2xl border border-zinc-800 bg-zinc-900/80 p-1.5">
+        <button
+          onClick={() => setActiveTab("map")}
+          className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 px-2 text-xs font-bold transition ${
+            activeTab === "map"
+              ? "bg-amber-500 text-zinc-950 shadow"
+              : "text-zinc-400 hover:text-white hover:bg-zinc-800/70"
+          }`}
+        >
+          <MapPin className="h-3.5 w-3.5 shrink-0" />
+          <span>Mappa ({activeSetup.nodes.length})</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab("channels")}
+          className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 px-2 text-xs font-bold transition ${
+            activeTab === "channels"
+              ? "bg-amber-500 text-zinc-950 shadow"
+              : "text-zinc-400 hover:text-white hover:bg-zinc-800/70"
+          }`}
+        >
+          <ListOrdered className="h-3.5 w-3.5 shrink-0" />
+          <span>Input ({activeSetup.channels.length})</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab("aux")}
+          className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 px-2 text-xs font-bold transition ${
+            activeTab === "aux"
+              ? "bg-sky-500 text-zinc-950 shadow"
+              : "text-zinc-400 hover:text-white hover:bg-zinc-800/70"
+          }`}
+        >
+          <Volume2 className="h-3.5 w-3.5 shrink-0" />
+          <span>Aux ({activeSetup.monitors.length})</span>
+        </button>
+      </div>
+      {/* SEZIONE 1: PIANTA DEL PALCO (VISIBILE SE TAB === "map" O IN STAMPA PDF) */}
+      <div
+        className={`rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3 ${
+          activeTab === "map" ? "block" : "hidden print:block"
+        }`}
+      >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-sm font-bold text-white">
             <SlidersHorizontal className="h-4 w-4 text-amber-500" />
@@ -619,7 +658,6 @@ export default function StagePlotBuilder() {
             </button>
           </div>
         )}
-
         {/* AREA PALCO CON ICONE STRUMENTI */}
         <div
           ref={stageRef}
@@ -756,12 +794,15 @@ export default function StagePlotBuilder() {
           </div>
         )}
       </div>
-
-      {/* INPUT LIST: SCHEDE COMPATTE SU MOBILE + TABELLA SU DESKTOP */}
-      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3">
+      {/* SEZIONE 2: CHANNEL INPUT LIST (VISIBILE SE TAB === "channels" O IN STAMPA PDF) */}
+      <div
+        className={`rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3 ${
+          activeTab === "channels" ? "block" : "hidden print:block"
+        }`}
+      >
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-bold text-white">
-            Input List ({activeSetup.channels.length} Canali)
+            Channel Input List ({activeSetup.channels.length} Canali)
           </h3>
           <button
             onClick={addChannel}
@@ -773,11 +814,11 @@ export default function StagePlotBuilder() {
 
         {activeSetup.channels.length === 0 ? (
           <div className="rounded-xl border border-dashed border-zinc-800 bg-zinc-950/60 p-5 text-center text-xs text-zinc-500">
-            Input List vuota. Aggiungi i canali qui e gestisci i volumi nelle Linee Aux sotto.
+            Input List vuota. Aggiungi i canali qui e gestisci i volumi nella scheda Aux List.
           </div>
         ) : (
           <>
-            {/* VISTA MOBILE (SCHEDE IMPILATE SENZA SCROLL ORIZZONTALE) */}
+            {/* VISTA MOBILE */}
             <div className="md:hidden space-y-2 no-print">
               {activeSetup.channels.map((ch) => (
                 <div
@@ -833,7 +874,7 @@ export default function StagePlotBuilder() {
             </div>
 
             {/* VISTA DESKTOP & STAMPA PDF */}
-            <div className="hidden md:block overflow-x-auto">
+            <div className="hidden md:block print:block overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="border-b border-zinc-800 text-zinc-400">
@@ -902,13 +943,16 @@ export default function StagePlotBuilder() {
           </>
         )}
       </div>
-
-      {/* LINEE AUX: ACCORDION PULITO + RICERCA CANALI */}
-      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3">
+      {/* SEZIONE 3: AUX LIST (VISIBILE SE TAB === "aux" O IN STAMPA PDF) */}
+      <div
+        className={`rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3 ${
+          activeTab === "aux" ? "block" : "hidden print:block"
+        }`}
+      >
         <div className="flex items-center justify-between">
           <div>
             <h3 className="text-sm font-bold text-white">
-              Linee Aux & Volumi Spie ({activeSetup.monitors.length})
+              Aux List & Volumi Spie ({activeSetup.monitors.length})
             </h3>
             <p className="text-[11px] text-zinc-400">
               Tocca una linea Aux per regolare i volumi (solo quelli &gt; 0% vanno nel PDF)
@@ -947,7 +991,6 @@ export default function StagePlotBuilder() {
                   ch.source.toLowerCase().includes(query) ||
                   String(ch.channelNum) === query
               );
-
               return (
                 <div
                   key={mon.id}
@@ -1028,7 +1071,7 @@ export default function StagePlotBuilder() {
 
                       {filteredChannels.length === 0 ? (
                         <p className="text-[11px] text-zinc-500 italic">
-                          Nessuno strumento trovato. Inserisci prima i canali nella Input List.
+                          Nessuno strumento trovato. Inserisci prima i canali nella scheda Input.
                         </p>
                       ) : (
                         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 max-h-64 overflow-y-auto pr-1">
@@ -1099,4 +1142,3 @@ export default function StagePlotBuilder() {
     </div>
   );
 }
-
