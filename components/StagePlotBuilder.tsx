@@ -628,20 +628,105 @@ export default function StagePlotBuilder() {
                   </button>
                 </div>
 
-                {/* BARRE VOLUME APPROSSIMATIVE STRUMENTI IN SPIA */}
-                <div className="pl-3 border-l-2 border-zinc-800 space-y-2.5">
+                      {/* SEZIONE LINEE AUX & BARRE VOLUME IN SPIA */}
+      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 md:p-5 space-y-3">
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-bold text-white">
+            Linee Aux & Bilanciamento Spie ({activeSetup.monitors.length} Aux)
+          </h3>
+          <button
+            onClick={addMonitor}
+            className="no-print flex items-center gap-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 px-3 py-1.5 text-xs font-bold text-sky-400 border border-zinc-700"
+          >
+            <Plus className="h-3.5 w-3.5" /> Aggiungi AUX
+          </button>
+        </div>
+
+        <div className="space-y-3">
+          {activeSetup.monitors.map((mon) => {
+            const targetValue = mon.targetNodeLabel || "";
+            const existsOnStage = stageMonitorNodes.some(
+              (n) => n.label === targetValue
+            );
+            const namedChannels = activeSetup.channels.filter(
+              (c) => c.source.trim() !== ""
+            );
+            const selectedSource =
+              selectedSourceByAux[mon.id] || namedChannels[0]?.source || "";
+
+            return (
+              <div
+                key={mon.id}
+                className="rounded-xl bg-zinc-950 border border-zinc-800 p-3 space-y-2.5 text-xs"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-lg bg-sky-500/15 border border-sky-500/40 px-2.5 py-1 font-mono font-black text-sky-400">
+                    {mon.auxName}
+                  </span>
+
+                  <span className="text-zinc-500 font-bold">→</span>
+
+                  <select
+                    value={targetValue}
+                    onChange={(e) =>
+                      updateMonitor(mon.id, { targetNodeLabel: e.target.value })
+                    }
+                    className="flex-1 min-w-[150px] max-w-[230px] rounded-lg bg-zinc-900 border border-zinc-700 px-2.5 py-1.5 font-bold text-white"
+                  >
+                    <option value="">-- Seleziona Spia / IEM --</option>
+                    {!existsOnStage && targetValue && (
+                      <option value={targetValue}>{targetValue}</option>
+                    )}
+                    {stageMonitorNodes.map((n) => (
+                      <option key={n.id} value={n.label}>
+                        {n.label}
+                      </option>
+                    ))}
+                  </select>
+
+                  <input
+                    type="text"
+                    placeholder="Note (es. Click, Riverbero...)"
+                    value={mon.notes || ""}
+                    onChange={(e) => updateMonitor(mon.id, { notes: e.target.value })}
+                    className="w-full sm:flex-1 sm:min-w-[160px] rounded-lg bg-zinc-900 border border-zinc-700 px-2.5 py-1.5 text-zinc-300"
+                  />
+
+                  <button
+                    onClick={() => removeMonitor(mon.id)}
+                    className="no-print ml-auto p-1 text-zinc-500 hover:text-red-400"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+
+                {/* BARRE VOLUME COMPATTE PER MOBILE E TABLET */}
+                <div className="pl-2.5 border-l-2 border-zinc-800 space-y-2">
                   {(mon.levels || []).length > 0 && (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                       {(mon.levels || []).map((lvl) => {
                         const vol = typeof lvl.volume === "number" ? lvl.volume : 65;
                         return (
                           <div
                             key={lvl.id}
-                            className="flex items-center gap-2.5 rounded-lg bg-zinc-900 border border-zinc-800 px-3 py-2"
+                            className="rounded-lg bg-zinc-900 border border-zinc-800 px-2.5 py-1.5 space-y-1"
                           >
-                            <span className="w-28 truncate font-semibold text-zinc-200">
-                              {lvl.source}
-                            </span>
+                            <div className="flex items-center justify-between gap-2 text-[11px]">
+                              <span className="truncate font-semibold text-zinc-200">
+                                {lvl.source}
+                              </span>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <span className="font-mono font-bold text-amber-400">
+                                  {vol}%
+                                </span>
+                                <button
+                                  onClick={() => removeAuxLevel(mon.id, lvl.id)}
+                                  className="no-print text-zinc-500 hover:text-red-400 leading-none"
+                                >
+                                  ×
+                                </button>
+                              </div>
+                            </div>
 
                             <input
                               type="range"
@@ -652,19 +737,8 @@ export default function StagePlotBuilder() {
                               onChange={(e) =>
                                 updateAuxVolume(mon.id, lvl.id, Number(e.target.value))
                               }
-                              className="flex-1 accent-amber-500 cursor-pointer h-1.5 bg-zinc-800 rounded-lg"
+                              className="block w-full accent-amber-500 cursor-pointer h-1 bg-zinc-800 rounded-lg"
                             />
-
-                            <span className="w-10 text-right font-mono font-bold text-amber-400">
-                              {vol}%
-                            </span>
-
-                            <button
-                              onClick={() => removeAuxLevel(mon.id, lvl.id)}
-                              className="no-print text-zinc-500 hover:text-red-400 pl-1"
-                            >
-                              ×
-                            </button>
                           </div>
                         );
                       })}
@@ -680,10 +754,10 @@ export default function StagePlotBuilder() {
                           [mon.id]: e.target.value,
                         })
                       }
-                      className="rounded-lg bg-zinc-900 border border-zinc-800 px-2.5 py-1 text-[11px] text-zinc-300"
+                      className="max-w-[180px] rounded-lg bg-zinc-900 border border-zinc-800 px-2 py-1 text-[11px] text-zinc-300"
                     >
                       {namedChannels.length === 0 ? (
-                        <option value="">Aggiungi prima canali nella Input List</option>
+                        <option value="">Input List vuota</option>
                       ) : (
                         namedChannels.map((ch) => (
                           <option key={ch.id} value={ch.source}>
@@ -696,7 +770,7 @@ export default function StagePlotBuilder() {
                       onClick={() => addLevelToAux(mon.id)}
                       className="rounded-lg bg-zinc-800 hover:bg-zinc-700 px-2.5 py-1 text-[11px] font-semibold text-amber-400 border border-zinc-700"
                     >
-                      + Aggiungi strumento in spia
+                      + Strumento in spia
                     </button>
                   </div>
                 </div>
