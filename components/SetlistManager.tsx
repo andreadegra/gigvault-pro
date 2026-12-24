@@ -17,6 +17,9 @@ import {
   Music,
   Volume2,
   BookmarkPlus,
+  Search,
+  Sparkles,
+  ClipboardPaste,
 } from "lucide-react";
 import { playClickSound, ClickSoundType } from "@/lib/audioEngine";
 import { loadStoreData, saveStoreData } from "@/lib/storage";
@@ -46,8 +49,6 @@ const DEFAULT_SETLISTS: Setlist[] = [
   },
 ];
 
-
-
 const QUICK_SECTIONS = [
   "[Intro]",
   "[Strofa]",
@@ -71,12 +72,13 @@ const QUICK_CHORDS = [
   "[Bm]",
   "[G7]",
 ];
-
 const TEXTS = {
   it: {
     newSetlist: "Nuova",
+    renameSetlist: "Rinomina",
     cloneSetlist: "Clona",
     promptNewSetlist: "Nome nuova scaletta:",
+    promptRenameSetlist: "Nuovo nome scaletta:",
     promptCloneSetlist: "Nome della copia:",
     confirmDeleteSetlist: "Eliminare la scaletta",
     tracksCount: "brani",
@@ -91,6 +93,12 @@ const TEXTS = {
     quickSectionsLbl: "Sezioni:",
     quickChordsLbl: "Accordi:",
     btnAddNote: "+ Nota",
+    btnSearchOnline: "Cerca Testo & Accordi",
+    btnPasteSmart: "Incolla & Formatta",
+    btnFormatExisting: "Formatta Accordi",
+    alertEmptyTitle: "Inserisci prima il titolo del brano per cercarlo.",
+    alertClipboardDenied:
+      "Incolla il testo nella casella qui sotto e poi premi 'Formatta Accordi'.",
     promptInlineNote: "Nota da inserire nel testo (es. Stop batteria):",
     phLyrics:
       "Scrivi o incolla qui il testo e usa i tasti sopra per inserire sezioni [Ritornello], accordi [Am] e note...",
@@ -114,8 +122,10 @@ const TEXTS = {
   },
   en: {
     newSetlist: "New",
+    renameSetlist: "Rename",
     cloneSetlist: "Clone",
     promptNewSetlist: "New setlist name:",
+    promptRenameSetlist: "Rename setlist:",
     promptCloneSetlist: "Cloned setlist name:",
     confirmDeleteSetlist: "Delete setlist",
     tracksCount: "songs",
@@ -130,6 +140,12 @@ const TEXTS = {
     quickSectionsLbl: "Sections:",
     quickChordsLbl: "Chords:",
     btnAddNote: "+ Note",
+    btnSearchOnline: "Search Lyrics & Chords",
+    btnPasteSmart: "Paste & Auto-Tag",
+    btnFormatExisting: "Auto-Tag Chords",
+    alertEmptyTitle: "Enter the song title first to search online.",
+    alertClipboardDenied:
+      "Paste the text into the box below and tap 'Auto-Tag Chords'.",
     promptInlineNote: "Inline note to insert in lyrics (e.g. Drum stop):",
     phLyrics:
       "Type or paste lyrics and tap tags above to insert sections [Chorus], chords [Am] and notes...",
@@ -165,13 +181,8 @@ export default function SetlistManager({
 }: Props) {
   const t = TEXTS[lang];
   const [setlists, setSetlists] = useState<Setlist[]>(DEFAULT_SETLISTS);
-    const activeSetlist =
-    setlists.find((s) => s.id === activeSetlistId) ||
-    setlists[0] || { id: "default-1", name: "Setlist 1", songs: [] };
-
   const [isLoaded, setIsLoaded] = useState(false);
 
-  // Vista attiva: "list" (scaletta pulita), "editor" (inserimento/modifica), "live" (testo + scroll + click)
   const [viewMode, setViewMode] = useState<"list" | "editor" | "live">("list");
   const [selectedSongId, setSelectedSongId] = useState<string>("");
 
@@ -207,7 +218,7 @@ export default function SetlistManager({
             .filter((s) => s && typeof s.id === "string")
             .map((s) => ({
               ...s,
-              name: s.name || "Scaletta",
+              name: s.name || "Setlist 1",
               songs: Array.isArray(s.songs) ? s.songs : [],
             }));
           if (valid.length > 0) {
@@ -232,8 +243,10 @@ export default function SetlistManager({
     if (isLoaded) saveStoreData("setlists", setlists);
   }, [setlists, isLoaded]);
 
- 
-  const songs = activeSetlist?.songs || [];
+  const activeSetlist =
+    setlists.find((s) => s.id === activeSetlistId) ||
+    setlists[0] || { id: "default-1", name: "Setlist 1", songs: [] };
+  const songs = activeSetlist.songs || [];
   const activeSongIndex = songs.findIndex((s) => s.id === selectedSongId);
   const activeSong =
     activeSongIndex >= 0 ? songs[activeSongIndex] : songs[0] || null;
@@ -292,7 +305,6 @@ export default function SetlistManager({
   }, [isPlaying, activeSong, scheduler]);
   useEffect(() => {
     if (!autoScroll || !lyricsContainerRef.current) return;
-    // Velocità 1 = 1px ogni 160ms (lentissimo), Velocità 10 = 1px ogni 16ms
     const stepMs = Math.max(16, Math.round(176 - scrollSpeed * 16));
     const interval = window.setInterval(() => {
       if (lyricsContainerRef.current) {
@@ -301,6 +313,41 @@ export default function SetlistManager({
     }, stepMs);
     return () => clearInterval(interval);
   }, [autoScroll, scrollSpeed]);
+
+  const formatRawChordsText = (raw: string) => {
+    const chordRegex =
+      /(?<![\w\[])([A-G](?:#|b)?(?:m|maj|min|dim|aug|sus|add)?[0-9]{0,2}(?:\/[A-G](?:#|b)?)?)(?![\w\]])/g;
+    return raw.replace(chordRegex, "[$1]");
+  };
+
+  const handleSearchChordsOnline = () => {
+    if (!formTitle.trim()) {
+      alert(t.alertEmptyTitle);
+      return;
+    }
+    const query = encodeURIComponent(
+      `${formTitle.trim()} ${formArtist.trim()} testo accordi chords`
+    );
+    window.open(`https://google.com{query}`, "_blank");
+  };
+
+  const handlePasteAndFormat = async () => {
+    try {
+      const clipText = await navigator.clipboard.readText();
+      if (clipText && clipText.trim()) {
+        setFormLyrics(formatRawChordsText(clipText));
+      } else {
+        alert(t.alertClipboardDenied);
+      }
+    } catch {
+      alert(t.alertClipboardDenied);
+    }
+  };
+
+  const handleFormatExistingLyrics = () => {
+    if (!formLyrics.trim()) return;
+    setFormLyrics(formatRawChordsText(formLyrics));
+  };
 
   const insertTokenInLyrics = (token: string) => {
     const textarea = lyricsTextareaRef.current;
@@ -330,7 +377,6 @@ export default function SetlistManager({
       textarea.setSelectionRange(cursorPos, cursorPos);
     }, 10);
   };
-
   const openNewSongEditor = () => {
     setIsPlaying(false);
     setAutoScroll(false);
@@ -577,6 +623,33 @@ export default function SetlistManager({
 
           <button
             type="button"
+            onClick={handleSearchChordsOnline}
+            className="flex items-center gap-1.5 rounded-xl bg-amber-300/15 hover:bg-amber-300/25 border border-amber-300/40 px-3 py-2 text-xs font-bold text-amber-200"
+          >
+            <Search className="h-3.5 w-3.5" />
+            <span>{t.btnSearchOnline}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handlePasteAndFormat}
+            className="flex items-center gap-1.5 rounded-xl bg-emerald-400/15 hover:bg-emerald-400/25 border border-emerald-400/40 px-3 py-2 text-xs font-bold text-emerald-300"
+          >
+            <ClipboardPaste className="h-3.5 w-3.5" />
+            <span>{t.btnPasteSmart}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleFormatExistingLyrics}
+            className="flex items-center gap-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 px-3 py-2 text-xs font-bold text-zinc-200"
+          >
+            <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+            <span>{t.btnFormatExisting}</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => {
               const note = prompt(t.promptInlineNote);
               if (note && note.trim()) {
@@ -589,7 +662,6 @@ export default function SetlistManager({
             <span>{t.btnAddNote}</span>
           </button>
         </div>
-
         <div className="space-y-1.5 rounded-xl border border-zinc-800 bg-zinc-950/80 p-2.5">
           <div className="flex flex-wrap items-center gap-1">
             <span className="text-[10px] font-bold uppercase text-zinc-500 mr-1">
@@ -858,6 +930,25 @@ export default function SetlistManager({
           >
             <Plus className="h-3.5 w-3.5 text-emerald-400" />
             <span className="hidden sm:inline">{t.newSetlist}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              const name = prompt(t.promptRenameSetlist, activeSetlist.name);
+              if (!name || !name.trim()) return;
+              setSetlists((prev) =>
+                prev.map((sl) =>
+                  sl.id === activeSetlist.id
+                    ? { ...sl, name: name.trim() }
+                    : sl
+                )
+              );
+            }}
+            className="flex items-center gap-1 rounded-xl bg-zinc-800 hover:bg-zinc-700 px-2.5 py-2 text-xs font-bold text-zinc-200 border border-zinc-700"
+          >
+            <Edit3 className="h-3.5 w-3.5 text-amber-300" />
+            <span className="hidden sm:inline">{t.renameSetlist}</span>
           </button>
 
           <button
