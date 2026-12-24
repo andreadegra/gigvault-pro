@@ -8,6 +8,7 @@ import {
   Printer,
   SlidersHorizontal,
   Volume2,
+  Headphones,
   Zap,
   GripHorizontal,
 } from "lucide-react";
@@ -16,9 +17,9 @@ import { loadStoreData, saveStoreData } from "@/lib/storage";
 export interface StageNode {
   id: string;
   label: string;
-  role: "musician" | "monitor" | "power";
-  x: number; // percentuale 0-100
-  y: number; // percentuale 0-100
+  role: "musician" | "monitor" | "iem" | "power";
+  x: number;
+  y: number;
 }
 
 export interface InputChannel {
@@ -34,7 +35,7 @@ export interface MonitorSend {
   id: string;
   auxName: string;
   recipient: string;
-  type: "Wedge (Spia)" | "IEM Wireless" | "IEM Cablato";
+  type: "Wedge (Spia)" | "In-Ear Monitor (IEM)" | "Wedge + IEM";
   mixRequest: string;
 }
 
@@ -59,7 +60,8 @@ const DEFAULT_SETUPS: StageSetup[] = [
       { id: "n2", label: "Basso", role: "musician", x: 25, y: 38 },
       { id: "n3", label: "Chitarra", role: "musician", x: 75, y: 38 },
       { id: "n4", label: "Voce Lead", role: "musician", x: 50, y: 68 },
-      { id: "n5", label: "Spia 1 (Voce)", role: "monitor", x: 50, y: 84 },
+      { id: "n5", label: "Spia: Voce Lead", role: "monitor", x: 50, y: 84 },
+      { id: "n7", label: "IEM: Batteria", role: "iem", x: 63, y: 24 },
       { id: "n6", label: "220V", role: "power", x: 18, y: 22 },
     ],
     channels: [
@@ -72,7 +74,7 @@ const DEFAULT_SETUPS: StageSetup[] = [
     ],
     monitors: [
       { id: "m1", auxName: "AUX 1", recipient: "Voce Lead", type: "Wedge (Spia)", mixRequest: "Voce alta, Chitarra, un po' di Cassa" },
-      { id: "m2", auxName: "AUX 2", recipient: "Batteria", type: "IEM Cablato", mixRequest: "Click + Basso + Voce guida" },
+      { id: "m2", auxName: "AUX 2", recipient: "Batteria", type: "In-Ear Monitor (IEM)", mixRequest: "Click + Basso + Voce guida" },
     ],
   },
 ];
@@ -81,6 +83,7 @@ export default function StagePlotBuilder() {
   const [activeId, setActiveId] = useState<string>("setup-master");
   const [loaded, setLoaded] = useState<boolean>(false);
   const [draggingNodeId, setDraggingNodeId] = useState<string | null>(null);
+  const [selectedMonitorTarget, setSelectedMonitorTarget] = useState<string>("");
   const stageRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -100,6 +103,13 @@ export default function StagePlotBuilder() {
 
   const activeSetup = setups.find((s) => s.id === activeId) || setups[0];
 
+  // Elenco dinamico dei musicisti già presenti sulla piantina
+  const musicianNodes = activeSetup.nodes.filter((n) => n.role === "musician");
+  const activeTarget =
+    selectedMonitorTarget && musicianNodes.some((m) => m.label === selectedMonitorTarget)
+      ? selectedMonitorTarget
+      : musicianNodes[0]?.label || "";
+
   const updateCurrent = (patch: Partial<StageSetup>) => {
     const updated = setups.map((s) =>
       s.id === activeSetup.id ? { ...s, ...patch } : s
@@ -107,7 +117,6 @@ export default function StagePlotBuilder() {
     persistSetups(updated);
   };
 
-  // Clonazione rapida per palchi ridotti
   const handleCloneSetup = () => {
     const newName = prompt(
       "Nome del nuovo setup clonato (es. Club Piccolo 8 Canali):",
@@ -132,7 +141,6 @@ export default function StagePlotBuilder() {
     setActiveId(updated[0].id);
   };
 
-  // Trascinamento elementi sul palco (Mouse & Touch)
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!draggingNodeId || !stageRef.current) return;
     const rect = stageRef.current.getBoundingClientRect();
@@ -146,22 +154,39 @@ export default function StagePlotBuilder() {
     });
   };
 
-  const addNode = (role: "musician" | "monitor" | "power") => {
+  const addMusicianOrPower = (role: "musician" | "power") => {
     const label =
       role === "power"
         ? "220V"
-        : prompt(
-            role === "musician"
-              ? "Nome musicista / strumento sul palco:"
-              : "Etichetta spia / IEM (es. Spia 2):"
-          );
+        : prompt("Nome musicista / strumento sul palco (es. Tastiere, Cori):");
     if (!label || !label.trim()) return;
     const newNode: StageNode = {
       id: `node-${Date.now()}`,
       label: label.trim(),
       role,
       x: 50,
-      y: 50,
+      y: 45,
+    };
+    updateCurrent({ nodes: [...activeSetup.nodes, newNode] });
+  };
+
+  // Aggiunge Spia o In-Ear usando il nome del musicista selezionato dalla mappa
+  const addMonitorOrIem = (role: "monitor" | "iem") => {
+    if (!activeTarget) {
+      alert("Inserisci prima almeno un Musicista sulla mappa del palco!");
+      return;
+    }
+    const targetNode = musicianNodes.find((m) => m.label === activeTarget);
+    const prefix = role === "monitor" ? "Spia" : "IEM";
+    const offsetX = role === "monitor" ? 0 : 11;
+    const offsetY = role === "monitor" ? 13 : 0;
+
+    const newNode: StageNode = {
+      id: `node-${Date.now()}`,
+      label: `${prefix}: ${activeTarget}`,
+      role,
+      x: Math.min(92, (targetNode?.x ?? 50) + offsetX),
+      y: Math.min(90, (targetNode?.y ?? 50) + offsetY),
     };
     updateCurrent({ nodes: [...activeSetup.nodes, newNode] });
   };
@@ -170,7 +195,6 @@ export default function StagePlotBuilder() {
     updateCurrent({ nodes: activeSetup.nodes.filter((n) => n.id !== id) });
   };
 
-  // Canali Input List
   const addChannel = () => {
     const nextNum = activeSetup.channels.length + 1;
     const newCh: InputChannel = {
@@ -197,13 +221,12 @@ export default function StagePlotBuilder() {
     updateCurrent({ channels: filtered });
   };
 
-  // Monitor Sends
   const addMonitor = () => {
     const nextAux = activeSetup.monitors.length + 1;
     const newMon: MonitorSend = {
       id: `mon-${Date.now()}`,
       auxName: `AUX ${nextAux}`,
-      recipient: "Musicista",
+      recipient: musicianNodes[0]?.label || "Voce Lead",
       type: "Wedge (Spia)",
       mixRequest: "Voce + Strumento proprio",
     };
@@ -296,30 +319,59 @@ export default function StagePlotBuilder() {
 
       {/* PIANTA DEL PALCO DRAG & DROP */}
       <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-sm font-bold text-white">
             <SlidersHorizontal className="h-4 w-4 text-amber-500" />
-            Pianta Palco (Trascina gli elementi per spostarli)
+            Pianta Palco
           </div>
-          <div className="no-print flex flex-wrap gap-2">
+
+          <div className="no-print flex flex-wrap items-center gap-2">
             <button
-              onClick={() => addNode("musician")}
-              className="flex items-center gap-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 px-2.5 py-1.5 text-xs font-semibold text-white border border-zinc-700"
+              onClick={() => addMusicianOrPower("musician")}
+              className="flex items-center gap-1 rounded-lg bg-amber-500 hover:bg-amber-600 px-2.5 py-1.5 text-xs font-bold text-zinc-950"
             >
-              <Plus className="h-3.5 w-3.5 text-amber-500" /> Musicista
+              <Plus className="h-3.5 w-3.5" /> Musicista
             </button>
+
             <button
-              onClick={() => addNode("monitor")}
-              className="flex items-center gap-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 px-2.5 py-1.5 text-xs font-semibold text-sky-300 border border-zinc-700"
-            >
-              <Volume2 className="h-3.5 w-3.5" /> Spia / IEM
-            </button>
-            <button
-              onClick={() => addNode("power")}
+              onClick={() => addMusicianOrPower("power")}
               className="flex items-center gap-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 px-2.5 py-1.5 text-xs font-semibold text-yellow-400 border border-zinc-700"
             >
-              <Zap className="h-3.5 w-3.5" /> Presa 220V
+              <Zap className="h-3.5 w-3.5" /> 220V
             </button>
+
+            <div className="flex items-center gap-1.5 rounded-xl bg-zinc-950 border border-zinc-700 px-2 py-1">
+              <span className="text-[11px] text-zinc-400 pl-1">Assegna a:</span>
+              <select
+                value={activeTarget}
+                onChange={(e) => setSelectedMonitorTarget(e.target.value)}
+                className="rounded-lg bg-zinc-900 border border-zinc-700 px-2 py-1 text-xs font-bold text-white"
+              >
+                {musicianNodes.length === 0 ? (
+                  <option value="">Nessun musicista</option>
+                ) : (
+                  musicianNodes.map((m) => (
+                    <option key={m.id} value={m.label}>
+                      {m.label}
+                    </option>
+                  ))
+                )}
+              </select>
+
+              <button
+                onClick={() => addMonitorOrIem("monitor")}
+                className="flex items-center gap-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 px-2 py-1 text-xs font-semibold text-sky-300"
+              >
+                <Volume2 className="h-3.5 w-3.5" /> + Spia
+              </button>
+
+              <button
+                onClick={() => addMonitorOrIem("iem")}
+                className="flex items-center gap-1 rounded-lg bg-purple-500/20 hover:bg-purple-500/30 border border-purple-500/40 px-2 py-1 text-xs font-semibold text-purple-300"
+              >
+                <Headphones className="h-3.5 w-3.5" /> + In-Ear
+              </button>
+            </div>
           </div>
         </div>
 
@@ -344,6 +396,8 @@ export default function StagePlotBuilder() {
                 ? "bg-amber-500 text-zinc-950 border-amber-300 font-bold"
                 : node.role === "monitor"
                 ? "bg-sky-500/20 text-sky-300 border-sky-500 font-semibold"
+                : node.role === "iem"
+                ? "bg-purple-500/20 text-purple-300 border-purple-500 font-semibold"
                 : "bg-yellow-500/20 text-yellow-300 border-yellow-500 font-mono font-bold";
 
             return (
@@ -461,52 +515,66 @@ export default function StagePlotBuilder() {
         </div>
 
         <div className="space-y-2">
-          {activeSetup.monitors.map((mon) => (
-            <div
-              key={mon.id}
-              className="grid grid-cols-1 md:grid-cols-12 gap-2 items-center rounded-xl bg-zinc-950 border border-zinc-800 p-2.5 text-xs"
-            >
-              <input
-                type="text"
-                value={mon.auxName}
-                onChange={(e) => updateMonitor(mon.id, { auxName: e.target.value })}
-                className="md:col-span-2 rounded-lg bg-zinc-900 border border-zinc-700 px-2.5 py-1.5 font-mono font-bold text-sky-400"
-              />
-              <input
-                type="text"
-                value={mon.recipient}
-                onChange={(e) => updateMonitor(mon.id, { recipient: e.target.value })}
-                className="md:col-span-3 rounded-lg bg-zinc-900 border border-zinc-700 px-2.5 py-1.5 font-semibold text-white"
-              />
-              <select
-                value={mon.type}
-                onChange={(e) =>
-                  updateMonitor(mon.id, {
-                    type: e.target.value as MonitorSend["type"],
-                  })
-                }
-                className="md:col-span-3 rounded-lg bg-zinc-900 border border-zinc-700 px-2 py-1.5 text-zinc-200"
+          {activeSetup.monitors.map((mon) => {
+            const recipientExists = musicianNodes.some(
+              (m) => m.label === mon.recipient
+            );
+
+            return (
+              <div
+                key={mon.id}
+                className="grid grid-cols-1 md:grid-cols-12 gap-2 items-center rounded-xl bg-zinc-950 border border-zinc-800 p-2.5 text-xs"
               >
-                <option value="Wedge (Spia)">Wedge (Spia)</option>
-                <option value="IEM Wireless">IEM Wireless</option>
-                <option value="IEM Cablato">IEM Cablato</option>
-              </select>
-              <input
-                type="text"
-                value={mon.mixRequest}
-                onChange={(e) => updateMonitor(mon.id, { mixRequest: e.target.value })}
-                className="md:col-span-3 rounded-lg bg-zinc-900 border border-zinc-700 px-2.5 py-1.5 text-zinc-300"
-              />
-              <div className="md:col-span-1 flex justify-end no-print">
-                <button
-                  onClick={() => removeMonitor(mon.id)}
-                  className="p-1 text-zinc-500 hover:text-red-400"
+                <input
+                  type="text"
+                  value={mon.auxName}
+                  onChange={(e) => updateMonitor(mon.id, { auxName: e.target.value })}
+                  className="md:col-span-2 rounded-lg bg-zinc-900 border border-zinc-700 px-2.5 py-1.5 font-mono font-bold text-sky-400"
+                />
+                <select
+                  value={mon.recipient}
+                  onChange={(e) => updateMonitor(mon.id, { recipient: e.target.value })}
+                  className="md:col-span-3 rounded-lg bg-zinc-900 border border-zinc-700 px-2.5 py-1.5 font-semibold text-white"
                 >
-                  <Trash2 className="h-4 w-4" />
-                </button>
+                  {!recipientExists && mon.recipient && (
+                    <option value={mon.recipient}>{mon.recipient}</option>
+                  )}
+                  {musicianNodes.map((m) => (
+                    <option key={m.id} value={m.label}>
+                      {m.label}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={mon.type}
+                  onChange={(e) =>
+                    updateMonitor(mon.id, {
+                      type: e.target.value as MonitorSend["type"],
+                    })
+                  }
+                  className="md:col-span-3 rounded-lg bg-zinc-900 border border-zinc-700 px-2 py-1.5 text-zinc-200"
+                >
+                  <option value="Wedge (Spia)">Wedge (Spia)</option>
+                  <option value="In-Ear Monitor (IEM)">In-Ear Monitor (IEM)</option>
+                  <option value="Wedge + IEM">Wedge + IEM</option>
+                </select>
+                <input
+                  type="text"
+                  value={mon.mixRequest}
+                  onChange={(e) => updateMonitor(mon.id, { mixRequest: e.target.value })}
+                  className="md:col-span-3 rounded-lg bg-zinc-900 border border-zinc-700 px-2.5 py-1.5 text-zinc-300"
+                />
+                <div className="md:col-span-1 flex justify-end no-print">
+                  <button
+                    onClick={() => removeMonitor(mon.id)}
+                    className="p-1 text-zinc-500 hover:text-red-400"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </div>
