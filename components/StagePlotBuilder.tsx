@@ -1146,7 +1146,7 @@ export default function StagePlotBuilder() {
                 </div>
               );
             })}
-          </div>
+        
         )}
       </div>
 
