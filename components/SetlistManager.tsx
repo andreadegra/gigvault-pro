@@ -411,7 +411,7 @@ const insertTag = (
           <div className="flex flex-wrap items-center gap-1.5">
             {["INTRO", "STROFA", "RITORNELLO", "SPECIAL", "ASSOLO", "FINALE"].map((sec) => (
               <button
-                key={sec}
+                
                 type="button"
                 onClick={() =>
                   insertTag(addTextareaRef.current, newLyrics, setNewLyrics, `[${sec}]\n`)
@@ -783,6 +783,7 @@ const insertTag = (
                     <button
                       key={sec}
                       type="button"
+                      onMouseDown={(e) => e.preventDefault()}
                       onClick={() =>
                         insertTag(
                           editTextareaRef.current,
