@@ -36,7 +36,7 @@ const DEFAULT_SPLIT: GigSplitState = {
   members: [],
 };
 
-export default function GigSplitCalculator() {
+export default function GigSplitCalculator({ lang = "it" }: { lang?: "it" | "en" }) {
   const [data, setData] = useState<GigSplitState>(DEFAULT_SPLIT);
   const [isLoaded, setIsLoaded] = useState(false);
   const [copied, setCopied] = useState(false);
