@@ -53,7 +53,6 @@ export default function GigVaultApp() {
         className="hidden"
       />
 
-      {/* SIDEBAR TABLET / DESKTOP */}
       <aside className="no-print hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 border-r border-zinc-800 bg-zinc-900/60 p-4">
         <div className="mb-8 px-2">
           <div className="flex items-center gap-2">
@@ -108,7 +107,6 @@ export default function GigVaultApp() {
           </div>
         </div>
       </aside>
-      {/* HEADER MOBILE */}
       <header className="no-print sticky top-0 z-30 flex items-center justify-between border-b border-zinc-800 bg-zinc-950/90 px-4 py-3 backdrop-blur md:hidden">
         <div className="flex items-center gap-2">
           <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
@@ -134,7 +132,6 @@ export default function GigVaultApp() {
         </div>
       </header>
 
-      {/* AREA CONTENUTO PRINCIPALE */}
       <main className="flex-1 pb-24 md:pb-8 md:pl-64 print:pl-0 print:pb-0">
         <div className="mx-auto max-w-6xl p-4 md:p-8">
           {activeTab === "setlist" && <SetlistManager />}
@@ -145,7 +142,6 @@ export default function GigVaultApp() {
         </div>
       </main>
 
-      {/* BOTTOM NAVIGATION MOBILE */}
       <nav className="no-print fixed bottom-0 inset-x-0 z-30 border-t border-zinc-800 bg-zinc-950/95 backdrop-blur md:hidden">
         <div className="grid grid-cols-5">
           {navItems.map((item) => {
