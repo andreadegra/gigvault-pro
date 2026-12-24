@@ -96,9 +96,7 @@ export default function LiveCueApp() {
   const [showSplash, setShowSplash] = useState<boolean>(true);
 
   useEffect(() => {
-    loadStoreData<TabType>("activeTab", "home").then((savedTab) => {
-      if (savedTab) setActiveTab(savedTab);
-    });
+  
     loadStoreData<LangType>("lang", "it").then((savedLang) => {
       if (savedLang === "it" || savedLang === "en") setLang(savedLang);
     });
