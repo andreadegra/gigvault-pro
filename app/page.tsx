@@ -14,6 +14,7 @@ import StageTools from "@/components/StageTools";
 import SetlistManager from "@/components/SetlistManager";
 import GigSplitCalculator from "@/components/GigSplitCalculator";
 import StagePlotBuilder from "@/components/StagePlotBuilder";
+import GearVault from "@/components/GearVault";
 import { exportFullBackup, importFullBackup } from "@/lib/storage";
 
 type TabId = "setlist" | "stageplot" | "gigsplit" | "vault" | "tools";
@@ -140,12 +141,7 @@ export default function GigVaultApp() {
           {activeTab === "tools" && <StageTools />}
           {activeTab === "stageplot" && <StagePlotBuilder />}
           {activeTab === "gigsplit" && <GigSplitCalculator />}
-          {activeTab === "vault" && (
-            <PlaceholderCard
-              title="5. Gear Vault (Registro Anti-Furto)"
-              desc="Ultimo modulo in arrivo: archivio strumenti con foto fronte/retro, numeri di serie, valore assicurato e generazione PDF per denuncia o polizza."
-            />
-          )}
+          {activeTab === "vault" && <GearVault />}
         </div>
       </main>
 
@@ -170,18 +166,6 @@ export default function GigVaultApp() {
           })}
         </div>
       </nav>
-    </div>
-  );
-}
-
-function PlaceholderCard({ title, desc }: { title: string; desc: string }) {
-  return (
-    <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-6 md:p-8">
-      <h2 className="text-xl md:text-2xl font-bold text-white mb-2">{title}</h2>
-      <p className="text-zinc-400 text-sm md:text-base leading-relaxed">{desc}</p>
-      <div className="mt-6 inline-flex items-center gap-2 rounded-lg bg-amber-500/10 border border-amber-500/20 px-3 py-1.5 text-xs font-medium text-amber-400">
-        Ultimo modulo — Prossimo rilascio
-      </div>
     </div>
   );
 }
