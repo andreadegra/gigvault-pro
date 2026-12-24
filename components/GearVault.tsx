@@ -2,104 +2,61 @@
 
 import React, { useState, useEffect } from "react";
 import {
-  ShieldCheck,
   Plus,
   Trash2,
-  Camera,
-  Printer,
+  Package,
   Search,
-  DollarSign,
+  ShieldCheck,
   Hash,
+  Euro,
+  CheckCircle2,
+  AlertCircle,
 } from "lucide-react";
 import { loadStoreData, saveStoreData } from "@/lib/storage";
 
 export interface GearItem {
   id: string;
   name: string;
-  brand: string;
-  model: string;
-  category: "Chitarra / Basso" | "Batteria / Percussioni" | "Tastiere / Synth" | "Ampli / Pedali" | "Audio / Microfoni" | "Altro";
+  category: "Strumenti" | "Amplificatori" | "Effetti" | "Microfoni & IEM" | "Accessori & Cavi";
   serialNumber: string;
-  purchaseYear: string;
   estimatedValue: number;
-  identifyingMarks: string;
-  photoFront?: string;
-  photoSerial?: string;
+  notes: string;
+  packed: boolean;
 }
 
-// Comprime la foto prima di salvarla in IndexedDB (max 900px, peso ~120KB)
-function compressImageFile(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement("canvas");
-        const maxDim = 900;
-        let w = img.width;
-        let h = img.height;
-        if (w > maxDim || h > maxDim) {
-          if (w > h) {
-            h = Math.round((h * maxDim) / w);
-            w = maxDim;
-          } else {
-            w = Math.round((w * maxDim) / h);
-            h = maxDim;
-          }
-        }
-        canvas.width = w;
-        canvas.height = h;
-        const ctx = canvas.getContext("2d");
-        ctx?.drawImage(img, 0, 0, w, h);
-        resolve(canvas.toDataURL("image/jpeg", 0.78));
-      };
-      img.onerror = reject;
-      img.src = ev.target?.result as string;
-    };
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
-}
+const CATEGORIES: GearItem["category"][] = [
+  "Strumenti",
+  "Amplificatori",
+  "Effetti",
+  "Microfoni & IEM",
+  "Accessori & Cavi",
+];
 
 export default function GearVault() {
   const [items, setItems] = useState<GearItem[]>([]);
-  const [loaded, setLoaded] = useState<boolean>(false);
-  const [search, setSearch] = useState<string>("");
-  const [showForm, setShowForm] = useState<boolean>(false);
+  const [isLoaded, setIsLoaded] = useState(false);
 
-  // Campi nuovo strumento
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState<string>("Tutte");
+  const [showAddForm, setShowAddForm] = useState(false);
+
+  // Campi nuovo articolo
   const [name, setName] = useState("");
-  const [brand, setBrand] = useState("");
-  const [model, setModel] = useState("");
-  const [category, setCategory] = useState<GearItem["category"]>("Chitarra / Basso");
+  const [category, setCategory] = useState<GearItem["category"]>("Strumenti");
   const [serialNumber, setSerialNumber] = useState("");
-  const [purchaseYear, setPurchaseYear] = useState("");
-  const [estimatedValue, setEstimatedValue] = useState<number>(0);
-  const [identifyingMarks, setIdentifyingMarks] = useState("");
-  const [photoFront, setPhotoFront] = useState<string | undefined>(undefined);
-  const [photoSerial, setPhotoSerial] = useState<string | undefined>(undefined);
+  const [estimatedValue, setEstimatedValue] = useState<string>("");
+  const [notes, setNotes] = useState("");
 
   useEffect(() => {
-    loadStoreData<GearItem[]>("gear_vault", []).then((data) => {
-      if (data) setItems(data);
-      setLoaded(true);
+    loadStoreData<GearItem[]>("gear", []).then((saved) => {
+      if (Array.isArray(saved)) setItems(saved);
+      setIsLoaded(true);
     });
   }, []);
 
-  const persistItems = (updated: GearItem[]) => {
-    setItems(updated);
-    if (loaded) saveStoreData("gear_vault", updated);
-  };
-  const handlePhotoUpload = async (
-    e: React.ChangeEvent<HTMLInputElement>,
-    target: "front" | "serial"
-  ) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const compressed = await compressImageFile(file);
-    if (target === "front") setPhotoFront(compressed);
-    else setPhotoSerial(compressed);
-  };
+  useEffect(() => {
+    if (isLoaded) saveStoreData("gear", items);
+  }, [items, isLoaded]);
 
   const handleAddItem = (e: React.FormEvent) => {
     e.preventDefault();
@@ -108,264 +65,314 @@ export default function GearVault() {
     const newItem: GearItem = {
       id: `gear-${Date.now()}`,
       name: name.trim(),
-      brand: brand.trim(),
-      model: model.trim(),
       category,
-      serialNumber: serialNumber.trim() || "N/D",
-      purchaseYear: purchaseYear.trim(),
+      serialNumber: serialNumber.trim(),
       estimatedValue: Number(estimatedValue) || 0,
-      identifyingMarks: identifyingMarks.trim(),
-      photoFront,
-      photoSerial,
+      notes: notes.trim(),
+      packed: false,
     };
 
-    persistItems([newItem, ...items]);
+    setItems((prev) => [newItem, ...prev]);
     setName("");
-    setBrand("");
-    setModel("");
     setSerialNumber("");
-    setPurchaseYear("");
-    setEstimatedValue(0);
-    setIdentifyingMarks("");
-    setPhotoFront(undefined);
-    setPhotoSerial(undefined);
-    setShowForm(false);
+    setEstimatedValue("");
+    setNotes("");
+    setShowAddForm(false);
   };
 
-  const handleDeleteItem = (id: string) => {
-    if (!confirm("Rimuovere questo strumento dal Gear Vault?")) return;
-    persistItems(items.filter((i) => i.id !== id));
+  const togglePacked = (id: string) => {
+    setItems((prev) =>
+      prev.map((item) =>
+        item.id === id ? { ...item, packed: !item.packed } : item
+      )
+    );
+  };
+
+  const removeItem = (id: string) => {
+    setItems((prev) => prev.filter((item) => item.id !== id));
   };
 
   const filteredItems = items.filter((item) => {
-    const q = search.toLowerCase();
-    return (
+    const matchesCat =
+      selectedCategory === "Tutte" || item.category === selectedCategory;
+    const q = searchQuery.toLowerCase();
+    const matchesSearch =
       item.name.toLowerCase().includes(q) ||
-      item.brand.toLowerCase().includes(q) ||
-      item.model.toLowerCase().includes(q) ||
-      item.serialNumber.toLowerCase().includes(q)
-    );
+      item.serialNumber.toLowerCase().includes(q) ||
+      item.notes.toLowerCase().includes(q);
+    return matchesCat && matchesSearch;
   });
 
-  const totalValue = items.reduce((sum, i) => sum + (i.estimatedValue || 0), 0);
-
+  const totalValue = items.reduce(
+    (sum, item) => sum + (Number(item.estimatedValue) || 0),
+    0
+  );
+  const packedCount = items.filter((i) => i.packed).length;
   return (
-    <div className="space-y-6">
-      {/* HEADER RIEPILOGO VALORE E STAMPA PDF DENUNCIA */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-5">
+    <div className="space-y-5 pb-24">
+      {/* Intestazione */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
         <div>
-          <div className="flex items-center gap-2 text-amber-500 font-bold text-xs uppercase tracking-wider">
-            <ShieldCheck className="h-4 w-4" /> Registro Strumenti & Seriali
-          </div>
-          <div className="mt-1 flex items-baseline gap-4">
-            <span className="text-2xl md:text-3xl font-black text-white">
-              {items.length} <span className="text-sm font-normal text-zinc-400">pezzi</span>
+          <h2 className="text-xl font-black tracking-tight text-white flex items-center gap-2">
+            <Package className="h-5 w-5 text-emerald-400" />
+            <span>
+              Gear <span className="text-emerald-400">Vault</span>
             </span>
-            <span className="text-xl md:text-2xl font-black text-emerald-400">
-              {totalValue.toLocaleString("it-IT")} €{" "}
-              <span className="text-xs font-normal text-zinc-400">valore assicurato</span>
-            </span>
-          </div>
+          </h2>
+          <p className="text-xs text-zinc-400">
+            Inventario strumentazione, numeri di serie e checklist carico furgone
+          </p>
         </div>
 
-        <div className="no-print flex flex-wrap gap-2">
-          <button
-            onClick={() => setShowForm(!showForm)}
-            className="flex items-center gap-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 px-4 py-2.5 text-xs font-black text-zinc-950"
-          >
-            <Plus className="h-4 w-4" /> {showForm ? "Chiudi Scheda" : "Registra Strumento"}
-          </button>
-          <button
-            onClick={() => window.print()}
-            className="flex items-center gap-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 px-4 py-2.5 text-xs font-bold text-white border border-zinc-700"
-          >
-            <Printer className="h-4 w-4 text-amber-400" /> Stampa PDF Denuncia
-          </button>
+        <button
+          type="button"
+          onClick={() => setShowAddForm(!showAddForm)}
+          className="flex items-center gap-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 px-4 py-2 text-xs font-black text-zinc-950 shadow transition"
+        >
+          <Plus className="h-4 w-4" />
+          <span>{showAddForm ? "Chiudi Modulo" : "Aggiungi Strumento"}</span>
+        </button>
+      </div>
+
+      {/* Statistiche Rapide */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4">
+          <div className="flex items-center gap-2 text-xs font-semibold text-zinc-400">
+            <Package className="h-4 w-4 text-emerald-400" />
+            <span>Articoli Registrati</span>
+          </div>
+          <p className="mt-1 font-mono text-2xl font-black text-white">
+            {items.length}
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4">
+          <div className="flex items-center gap-2 text-xs font-semibold text-zinc-400">
+            <CheckCircle2 className="h-4 w-4 text-sky-400" />
+            <span>Pronti / Caricati</span>
+          </div>
+          <p className="mt-1 font-mono text-2xl font-black text-white">
+            {packedCount} / {items.length}
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-emerald-400/30 bg-emerald-400/10 p-4">
+          <div className="flex items-center gap-2 text-xs font-bold text-emerald-300">
+            <ShieldCheck className="h-4 w-4" />
+            <span>Valore Assicurativo Totale</span>
+          </div>
+          <p className="mt-1 font-mono text-2xl font-black text-emerald-400">
+            € {totalValue.toLocaleString("it-IT")}
+          </p>
         </div>
       </div>
 
-      {/* FORM NUOVO STRUMENTO */}
-      {showForm && (
+      {/* Modulo Aggiunta Strumento */}
+      {showAddForm && (
         <form
           onSubmit={handleAddItem}
-          className="no-print rounded-2xl border border-amber-500/40 bg-zinc-900/90 p-5 space-y-4"
+          className="space-y-4 rounded-2xl border border-emerald-400/30 bg-zinc-900/80 p-4 md:p-5"
         >
-          <h3 className="text-sm font-bold text-white">Nuova Scheda Strumento</h3>
+          <h3 className="text-sm font-black text-white">
+            Registra Nuovo Articolo nel Vault
+          </h3>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <div>
-              <label className="block text-xs text-zinc-400 mb-1">Nome / Descrizione *</label>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="sm:col-span-2">
+              <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
+                Nome Strumento / Modello *
+              </label>
               <input
-                required
                 type="text"
-                placeholder="es. Fender Stratocaster USA"
+                required
+                placeholder="Es. Fender Stratocaster American Pro II"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 className="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-white"
               />
             </div>
+
             <div>
-              <label className="block text-xs text-zinc-400 mb-1">Marca</label>
-              <input
-                type="text"
-                placeholder="es. Fender"
-                value={brand}
-                onChange={(e) => setBrand(e.target.value)}
-                className="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-white"
-              />
-            </div>
-            <div>
-              <label className="block text-xs text-zinc-400 mb-1">Categoria</label>
+              <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
+                Categoria
+              </label>
               <select
                 value={category}
-                onChange={(e) => setCategory(e.target.value as GearItem["category"])}
+                onChange={(e) =>
+                  setCategory(e.target.value as GearItem["category"])
+                }
                 className="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-white"
               >
-                <option>Chitarra / Basso</option>
-                <option>Batteria / Percussioni</option>
-                <option>Tastiere / Synth</option>
-                <option>Ampli / Pedali</option>
-                <option>Audio / Microfoni</option>
-                <option>Altro</option>
+                {CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
               </select>
             </div>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+
             <div>
-              <label className="block text-xs text-zinc-400 mb-1">Numero di Serie (S/N)</label>
-              <input
-                type="text"
-                placeholder="es. US21048921"
-                value={serialNumber}
-                onChange={(e) => setSerialNumber(e.target.value)}
-                className="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 font-mono text-sm text-amber-400"
-              />
-            </div>
-            <div>
-              <label className="block text-xs text-zinc-400 mb-1">Valore Stimato (€)</label>
+              <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
+                Valore Stimato (€)
+              </label>
               <input
                 type="number"
+                min={0}
+                placeholder="0"
                 value={estimatedValue}
-                onChange={(e) => setEstimatedValue(Number(e.target.value) || 0)}
-                className="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-white"
+                onChange={(e) => setEstimatedValue(e.target.value)}
+                className="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 font-mono text-sm text-white"
               />
             </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs text-zinc-400 mb-1">Anno / Note Segni Particolari</label>
+              <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
+                Numero di Serie (S/N)
+              </label>
               <input
                 type="text"
-                placeholder="es. Graffio sul retro, custodia rigida"
-                value={identifyingMarks}
-                onChange={(e) => setIdentifyingMarks(e.target.value)}
+                placeholder="Es. US22048912"
+                value={serialNumber}
+                onChange={(e) => setSerialNumber(e.target.value)}
+                className="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 font-mono text-sm text-white"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
+                Note / Custodia / Manutenzione
+              </label>
+              <input
+                type="text"
+                placeholder="Es. Custodia rigida nera, corde 010-046"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
                 className="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-white"
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-            <label className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-zinc-700 bg-zinc-950 p-3 text-xs text-zinc-300 cursor-pointer hover:border-amber-500">
-              <Camera className="h-4 w-4 text-amber-500" />
-              <span>{photoFront ? "Foto Strumento Caricata ✓" : "Carica Foto Strumento"}</span>
-              <input
-                type="file"
-                accept="image/*"
-                onChange={(e) => handlePhotoUpload(e, "front")}
-                className="hidden"
-              />
-            </label>
-            <label className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-zinc-700 bg-zinc-950 p-3 text-xs text-zinc-300 cursor-pointer hover:border-amber-500">
-              <Hash className="h-4 w-4 text-amber-500" />
-              <span>{photoSerial ? "Foto Seriale Caricata ✓" : "Carica Foto Etichetta Seriale"}</span>
-              <input
-                type="file"
-                accept="image/*"
-                onChange={(e) => handlePhotoUpload(e, "serial")}
-                className="hidden"
-              />
-            </label>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setShowAddForm(false)}
+              className="rounded-xl bg-zinc-800 px-4 py-2 text-xs font-semibold text-zinc-300"
+            >
+              Annulla
+            </button>
+            <button
+              type="submit"
+              className="rounded-xl bg-emerald-400 hover:bg-emerald-300 px-5 py-2 text-xs font-black text-zinc-950"
+            >
+              Salva nel Vault
+            </button>
           </div>
-
-          <button
-            type="submit"
-            className="w-full rounded-xl bg-emerald-500 hover:bg-emerald-600 py-3 text-xs font-black text-zinc-950"
-          >
-            SALVA NEL REGISTRO OFFLINE
-          </button>
         </form>
       )}
+      {/* Barra Ricerca & Filtri */}
+      <div className="flex flex-col sm:flex-row gap-2">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500" />
+          <input
+            type="text"
+            placeholder="Cerca strumento, seriale o nota..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full rounded-xl border border-zinc-800 bg-zinc-900/70 pl-9 pr-3 py-2 text-xs sm:text-sm text-white"
+          />
+        </div>
 
-      {/* BARRA RICERCA */}
-      <div className="no-print relative">
-        <Search className="absolute left-3.5 top-3 h-4 w-4 text-zinc-500" />
-        <input
-          type="text"
-          placeholder="Cerca per nome, marca o numero di serie..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="w-full rounded-xl bg-zinc-900/70 border border-zinc-800 pl-10 pr-4 py-2.5 text-sm text-white"
-        />
+        <select
+          value={selectedCategory}
+          onChange={(e) => setSelectedCategory(e.target.value)}
+          className="rounded-xl border border-zinc-800 bg-zinc-900/70 px-3 py-2 text-xs sm:text-sm font-semibold text-zinc-200"
+        >
+          <option value="Tutte">Tutte le categorie ({items.length})</option>
+          {CATEGORIES.map((cat) => (
+            <option key={cat} value={cat}>
+              {cat}
+            </option>
+          ))}
+        </select>
       </div>
 
-      {/* LISTA SCHEDE STRUMENTI */}
+      {/* Elenco Articoli */}
       {filteredItems.length === 0 ? (
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-10 text-center text-zinc-500 text-sm">
-          Nessuno strumento registrato. Clicca &quot;Registra Strumento&quot; per archiviare foto e seriali.
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/40 py-12 text-center space-y-2 px-4">
+          <AlertCircle className="h-6 w-6 text-zinc-500 mx-auto" />
+          <p className="text-sm font-semibold text-zinc-300">
+            {items.length === 0
+              ? "Il tuo Gear Vault è vuoto"
+              : "Nessun articolo trovato con questi filtri"}
+          </p>
+          <p className="text-xs text-zinc-500">
+            {items.length === 0
+              ? "Registra strumenti, pedaliere, spie IEM e numeri di serie per averli sempre con te."
+              : "Prova a cambiare categoria o parola chiave."}
+          </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {filteredItems.map((item) => (
             <div
               key={item.id}
-              className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4 space-y-3"
+              className={`rounded-2xl border p-4 transition flex flex-col justify-between space-y-3 ${
+                item.packed
+                  ? "border-emerald-400/40 bg-emerald-950/15"
+                  : "border-zinc-800 bg-zinc-900/60"
+              }`}
             >
               <div className="flex items-start justify-between gap-2">
-                <div>
-                  <span className="text-[11px] font-semibold text-amber-400">{item.category}</span>
-                  <h4 className="text-base font-black text-white">{item.name}</h4>
-                  <p className="text-xs text-zinc-400">
-                    {item.brand} {item.model}
-                  </p>
+                <div className="space-y-1">
+                  <span className="inline-block rounded-md bg-zinc-800 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                    {item.category}
+                  </span>
+                  <h4 className="text-base font-black text-white">
+                    {item.name}
+                  </h4>
                 </div>
-                <button
-                  onClick={() => handleDeleteItem(item.id)}
-                  className="no-print p-1.5 text-zinc-500 hover:text-red-400"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
+
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => togglePacked(item.id)}
+                    className={`rounded-lg px-2.5 py-1 text-[11px] font-black transition ${
+                      item.packed
+                        ? "bg-emerald-400 text-zinc-950"
+                        : "bg-zinc-800 text-zinc-400 hover:text-white"
+                    }`}
+                  >
+                    {item.packed ? "Caricato ✓" : "Da caricare"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => removeItem(item.id)}
+                    className="p-1.5 text-zinc-500 hover:text-red-400"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="rounded-lg bg-zinc-950 border border-zinc-800 px-2.5 py-1 font-mono text-amber-300">
-                  S/N: {item.serialNumber}
-                </span>
-                <span className="flex items-center gap-1 rounded-lg bg-emerald-500/10 border border-emerald-500/30 px-2.5 py-1 font-bold text-emerald-400">
-                  <DollarSign className="h-3 w-3" /> {item.estimatedValue.toLocaleString("it-IT")} €
+              <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-400 pt-2 border-t border-zinc-800/80">
+                {item.serialNumber && (
+                  <span className="flex items-center gap-1 font-mono text-zinc-300">
+                    <Hash className="h-3.5 w-3.5 text-emerald-400" />
+                    S/N: {item.serialNumber}
+                  </span>
+                )}
+                <span className="flex items-center gap-1 font-mono font-bold text-emerald-300">
+                  <Euro className="h-3.5 w-3.5" />
+                  {item.estimatedValue.toLocaleString("it-IT")}
                 </span>
               </div>
 
-              {item.identifyingMarks && (
-                <p className="text-xs text-zinc-300 bg-zinc-950/70 rounded-lg p-2">
-                  Note: {item.identifyingMarks}
+              {item.notes && (
+                <p className="text-xs text-zinc-400 bg-zinc-950/70 rounded-lg px-3 py-2 border border-zinc-800/60">
+                  {item.notes}
                 </p>
-              )}
-
-              {(item.photoFront || item.photoSerial) && (
-                <div className="grid grid-cols-2 gap-2 pt-1">
-                  {item.photoFront && (
-                    <img
-                      src={item.photoFront}
-                      alt={item.name}
-                      className="h-32 w-full object-cover rounded-xl border border-zinc-800"
-                    />
-                  )}
-                  {item.photoSerial && (
-                    <img
-                      src={item.photoSerial}
-                      alt={`Seriale ${item.serialNumber}`}
-                      className="h-32 w-full object-cover rounded-xl border border-zinc-800"
-                    />
-                  )}
-                </div>
               )}
             </div>
           ))}
