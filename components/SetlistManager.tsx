@@ -328,7 +328,7 @@ export default function SetlistManager({
     const query = encodeURIComponent(
       `${formTitle.trim()} ${formArtist.trim()} testo accordi chords`
     );
-    window.open(`https://google.com{query}`, "_blank");
+    window.open(`https://google.com{query}`, "_blank", "noopener,noreferrer");
   };
 
   const handlePasteAndFormat = async () => {
