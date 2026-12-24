@@ -477,13 +477,6 @@ export default function StagePlotBuilder() {
           </button>
         )}
       </div>
-
-
-        <button
-          onClick={() => window.print()}
-          className="flex items-center gap-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 px-3.5 py-2 text-xs font-black text-zinc-950 shadow-lg shadow-amber-500/10"
-        >
-         
       {/* INTESTAZIONE SCHEDA TECNICA */}
       <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -557,7 +550,7 @@ export default function StagePlotBuilder() {
           <span>Aux ({activeSetup.monitors.length})</span>
         </button>
       </div>
-      {/* SEZIONE 1: PIANTA DEL PALCO (VISIBILE SE TAB === "map" O IN STAMPA PDF) */}
+      {/* SEZIONE 1: PIANTA DEL PALCO */}
       <div
         className={`rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3 ${
           activeTab === "map" ? "block" : "hidden print:block"
@@ -612,7 +605,6 @@ export default function StagePlotBuilder() {
           </div>
         </div>
 
-        {/* BARRA INSERIMENTO CON TENDINA CATEGORIA + NOME PERSONALIZZATO */}
         {addingMusician && (
           <div className="no-print flex flex-wrap items-center gap-2 rounded-xl bg-zinc-950 border border-amber-500/40 p-2.5 text-xs">
             <select
@@ -656,7 +648,6 @@ export default function StagePlotBuilder() {
             </button>
           </div>
         )}
-        {/* AREA PALCO CON ICONE STRUMENTI */}
         <div
           ref={stageRef}
           onPointerMove={handlePointerMove}
@@ -713,7 +704,6 @@ export default function StagePlotBuilder() {
           })}
         </div>
 
-        {/* BARRA MODIFICA RAPIDA ELEMENTO SELEZIONATO */}
         {selectedNode && selectedNode.role === "musician" && (
           <div className="no-print flex flex-wrap items-center gap-2 rounded-xl bg-zinc-950 border border-zinc-800 p-2 text-[11px]">
             <span className="text-zinc-400 font-semibold">Modifica selezionato:</span>
@@ -740,8 +730,6 @@ export default function StagePlotBuilder() {
             />
           </div>
         )}
-
-        {/* LEGENDA SIMBOLI PALCO */}
         {activeSetup.nodes.length > 0 && (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-1.5 pt-1">
             {activeSetup.nodes.map((node) => {
@@ -792,7 +780,7 @@ export default function StagePlotBuilder() {
           </div>
         )}
       </div>
-      {/* SEZIONE 2: CHANNEL INPUT LIST (VISIBILE SE TAB === "channels" O IN STAMPA PDF) */}
+      {/* SEZIONE 2: CHANNEL INPUT LIST */}
       <div
         className={`rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3 ${
           activeTab === "channels" ? "block" : "hidden print:block"
@@ -812,11 +800,10 @@ export default function StagePlotBuilder() {
 
         {activeSetup.channels.length === 0 ? (
           <div className="rounded-xl border border-dashed border-zinc-800 bg-zinc-950/60 p-5 text-center text-xs text-zinc-500">
-            Input List vuota. Aggiungi i canali qui e gestisci i volumi nella scheda Aux List.
+            Input List vuota. Aggiungi i canali qui e gestisci i volumi nella scheda Aux.
           </div>
         ) : (
           <>
-            {/* VISTA MOBILE */}
             <div className="md:hidden space-y-2 no-print">
               {activeSetup.channels.map((ch) => (
                 <div
@@ -870,8 +857,6 @@ export default function StagePlotBuilder() {
                 </div>
               ))}
             </div>
-
-            {/* VISTA DESKTOP & STAMPA PDF */}
             <div className="hidden md:block print:block overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
@@ -941,7 +926,7 @@ export default function StagePlotBuilder() {
           </>
         )}
       </div>
-      {/* SEZIONE 3: AUX LIST (VISIBILE SE TAB === "aux" O IN STAMPA PDF) */}
+      {/* SEZIONE 3: AUX LIST */}
       <div
         className={`rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3 ${
           activeTab === "aux" ? "block" : "hidden print:block"
@@ -989,7 +974,7 @@ export default function StagePlotBuilder() {
                   ch.source.toLowerCase().includes(query) ||
                   String(ch.channelNum) === query
               );
-                           return (
+              return (
                 <div
                   key={mon.id}
                   className="rounded-xl bg-zinc-950 border border-zinc-800 p-3 space-y-2.5 text-xs"
@@ -1138,7 +1123,7 @@ export default function StagePlotBuilder() {
         )}
       </div>
 
-      {/* PULSANTE FLOTTANTE PDF FONICO SEMPRE A PORTATA DI POLLICE */}
+      {/* PULSANTE FLOTTANTE PDF FONICO */}
       <button
         onClick={() => window.print()}
         className="no-print fixed bottom-20 right-4 md:bottom-6 md:right-6 z-40 flex items-center gap-2 rounded-full bg-amber-500 hover:bg-amber-400 active:scale-95 px-4 py-3 text-xs font-black text-zinc-950 shadow-xl shadow-black/60 border border-amber-300/60 transition"
