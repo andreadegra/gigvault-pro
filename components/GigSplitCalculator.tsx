@@ -2,499 +2,358 @@
 
 import React, { useState, useEffect } from "react";
 import {
-  Calculator,
-  Copy,
-  Check,
   Plus,
   Trash2,
-  Save,
+  Calculator,
+  Share2,
+  Check,
   Users,
-  Fuel,
-  Percent,
+  Receipt,
+  Wallet,
 } from "lucide-react";
 import { loadStoreData, saveStoreData } from "@/lib/storage";
 
 interface BandMember {
   id: string;
   name: string;
-  shareWeight: number; // es. 1 = quota standard, 1.5 = quota maggiorata
+  role: string;
+  expense: number;
 }
 
-interface SavedGig {
-  id: string;
-  eventName: string;
-  date: string;
-  grossAmount: number;
-  netPerStandardShare: number;
-  summaryText: string;
+interface GigSplitState {
+  gigName: string;
+  gigDate: string;
+  totalCachet: number;
+  bandFundPercent: number;
+  members: BandMember[];
 }
+
+const DEFAULT_SPLIT: GigSplitState = {
+  gigName: "",
+  gigDate: new Date().toISOString().slice(0, 10),
+  totalCachet: 0,
+  bandFundPercent: 0,
+  members: [],
+};
 
 export default function GigSplitCalculator() {
-  const [eventName, setEventName] = useState<string>("Serata Live Club");
-  const [eventDate, setEventDate] = useState<string>(
-    new Date().toISOString().slice(0, 10)
-  );
-
-  // Dati economici
-  const [grossTotal, setGrossTotal] = useState<number>(800);
-  const [vatMode, setVatMode] = useState<"none" | "included22" | "excluded22">("none");
-  const [agencyPct, setAgencyPct] = useState<number>(0);
-  const [withholdingPct, setWithholdingPct] = useState<number>(20);
-  const [enpalsPct, setEnpalsPct] = useState<number>(9.19);
-
-  // Spese vive da rimborsare prima della divisione
-  const [travelExpense, setTravelExpense] = useState<number>(40);
-  const [gearRentalExpense, setGearRentalExpense] = useState<number>(0);
-  const [soundTechFee, setSoundTechFee] = useState<number>(0);
-
-  // Membri band
-  const [members, setMembers] = useState<BandMember[]>([
-    { id: "m-1", name: "Voce", shareWeight: 1 },
-    { id: "m-2", name: "Chitarra", shareWeight: 1 },
-    { id: "m-3", name: "Basso", shareWeight: 1 },
-    { id: "m-4", name: "Batteria", shareWeight: 1 },
-  ]);
-
-  const [savedGigs, setSavedGigs] = useState<SavedGig[]>([]);
-  const [copied, setCopied] = useState<boolean>(false);
+  const [data, setData] = useState<GigSplitState>(DEFAULT_SPLIT);
+  const [isLoaded, setIsLoaded] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    loadStoreData<SavedGig[]>("saved_gigs", []).then((data) => {
-      if (data) setSavedGigs(data);
+    loadStoreData<GigSplitState>("gigsplit", DEFAULT_SPLIT).then((saved) => {
+      if (saved) setData(saved);
+      setIsLoaded(true);
     });
   }, []);
 
-  // CALCOLI FISCALI E NETTO
-  const taxableBase =
-    vatMode === "included22" ? grossTotal / 1.22 : grossTotal;
-  const vatAmount =
-    vatMode === "included22"
-      ? grossTotal - taxableBase
-      : vatMode === "excluded22"
-      ? grossTotal * 0.22
-      : 0;
-
-  const agencyFee = (taxableBase * agencyPct) / 100;
-  const afterAgency = taxableBase - agencyFee;
-
-  const withholdingAmount = (afterAgency * withholdingPct) / 100;
-  const enpalsAmount = (afterAgency * enpalsPct) / 100;
-
-  const netAfterTaxes = Math.max(
-    0,
-    afterAgency - withholdingAmount - enpalsAmount
-  );
-
-  const totalExpenses = travelExpense + gearRentalExpense + soundTechFee;
-  const distributableNet = Math.max(0, netAfterTaxes - totalExpenses);
-
-  const totalWeights = members.reduce((sum, m) => sum + (m.shareWeight || 0), 0);
-  const singleShareNet =
-    totalWeights > 0 ? distributableNet / totalWeights : 0;
-
-  const formatEuro = (val: number) =>
-    val.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
+  useEffect(() => {
+    if (isLoaded) saveStoreData("gigsplit", data);
+  }, [data, isLoaded]);
 
   const addMember = () => {
-    setMembers([
-      ...members,
-      { id: `m-${Date.now()}`, name: `Musicista ${members.length + 1}`, shareWeight: 1 },
-    ]);
-  };
-
-  const removeMember = (id: string) => {
-    if (members.length <= 1) return;
-    setMembers(members.filter((m) => m.id !== id));
+    const newMember: BandMember = {
+      id: `mem-${Date.now()}`,
+      name: "",
+      role: "",
+      expense: 0,
+    };
+    setData((prev) => ({
+      ...prev,
+      members: [...prev.members, newMember],
+    }));
   };
 
   const updateMember = (id: string, patch: Partial<BandMember>) => {
-    setMembers(members.map((m) => (m.id === id ? { ...m, ...patch } : m)));
+    setData((prev) => ({
+      ...prev,
+      members: prev.members.map((m) => (m.id === id ? { ...m, ...patch } : m)),
+    }));
   };
 
-  const buildWhatsappSummary = () => {
+  const removeMember = (id: string) => {
+    setData((prev) => ({
+      ...prev,
+      members: prev.members.filter((m) => m.id !== id),
+    }));
+  };
+
+  const totalExpenses = data.members.reduce(
+    (sum, m) => sum + (Number(m.expense) || 0),
+    0
+  );
+  const bandFundAmount =
+    ((Number(data.totalCachet) || 0) * (Number(data.bandFundPercent) || 0)) /
+    100;
+  const netDistributable = Math.max(
+    0,
+    (Number(data.totalCachet) || 0) - totalExpenses - bandFundAmount
+  );
+  const sharePerMember =
+    data.members.length > 0 ? netDistributable / data.members.length : 0;
+
+  const copySummary = async () => {
+    const title = data.gigName.trim() || "Serata Live";
     const lines = [
-      `🎸 *RIEPILOGO CACHET — ${eventName}* (${eventDate})`,
-      `• Cachet pattuito: ${formatEuro(grossTotal)}${
-        vatMode === "included22" ? " (IVA inclusa)" : vatMode === "excluded22" ? " (+ IVA 22%)" : ""
-      }`,
-    ];
-    if (vatAmount > 0) lines.push(`• Scorporo IVA (22%): -${formatEuro(vatAmount)}`);
-    if (agencyFee > 0) lines.push(`• Agenzia (${agencyPct}%): -${formatEuro(agencyFee)}`);
-    if (withholdingAmount > 0)
-      lines.push(`• Ritenuta d'acconto (${withholdingPct}%): -${formatEuro(withholdingAmount)}`);
-    if (enpalsAmount > 0)
-      lines.push(`• INPS/Ex-ENPALS (${enpalsPct}%): -${formatEuro(enpalsAmount)}`);
-    if (travelExpense > 0) lines.push(`• Rimborso viaggio: -${formatEuro(travelExpense)}`);
-    if (gearRentalExpense > 0) lines.push(`• Spese extra/service: -${formatEuro(gearRentalExpense)}`);
-    if (soundTechFee > 0) lines.push(`• Compenso Fonico: -${formatEuro(soundTechFee)}`);
+      `🎸 RIEPILOGO CACHET — ${title} (${data.gigDate})`,
+      `• Cachet Totale: € ${data.totalCachet.toFixed(2)}`,
+      `• Rimborsi Spese: € ${totalExpenses.toFixed(2)}`,
+      data.bandFundPercent > 0
+        ? `• Cassa Band (${data.bandFundPercent}%): € ${bandFundAmount.toFixed(2)}`
+        : null,
+      `• Quota Netta a Testa: € ${sharePerMember.toFixed(2)}`,
+      ``,
+      `DETTAGLIO MUSICISTI:`,
+      ...data.members.map((m, idx) => {
+        const mName = m.name.trim() || `Musicista ${idx + 1}`;
+        const totalForMember = sharePerMember + (Number(m.expense) || 0);
+        return `- ${mName}: € ${totalForMember.toFixed(2)} (Quota € ${sharePerMember.toFixed(2)} + Rimborso € ${(Number(m.expense) || 0).toFixed(2)})`;
+      }),
+    ].filter(Boolean);
 
-    lines.push(`💰 *Netto da dividere:* ${formatEuro(distributableNet)}`);
-    lines.push(`---`);
-    members.forEach((m) => {
-      const memberNet = singleShareNet * (m.shareWeight || 0);
-      lines.push(`• ${m.name} (quota ${m.shareWeight}x): *${formatEuro(memberNet)}*`);
-    });
-
-    return lines.join("\n");
-  };
-
-  const handleCopyWhatsapp = () => {
-    navigator.clipboard.writeText(buildWhatsappSummary());
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2500);
-  };
-
-  const handleSaveGig = () => {
-    const entry: SavedGig = {
-      id: `gig-${Date.now()}`,
-      eventName,
-      date: eventDate,
-      grossAmount: grossTotal,
-      netPerStandardShare: singleShareNet,
-      summaryText: buildWhatsappSummary(),
-    };
-    const updated = [entry, ...savedGigs];
-    setSavedGigs(updated);
-    saveStoreData("saved_gigs", updated);
-  };
-
-  const handleDeleteGig = (id: string) => {
-    const updated = savedGigs.filter((g) => g.id !== id);
-    setSavedGigs(updated);
-    saveStoreData("saved_gigs", updated);
+    try {
+      await navigator.clipboard.writeText(lines.join("\n"));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    } catch {
+      alert(lines.join("\n"));
+    }
   };
 
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* COLONNA SINISTRA: PARAMETRI SERATA E TRATTENUTE */}
-        <div className="lg:col-span-7 space-y-5">
-          <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5 space-y-4">
-            <div className="flex items-center gap-2 text-amber-500 font-bold text-sm uppercase tracking-wider">
-              <Calculator className="h-4 w-4" /> Dati Serata & Cachet
-            </div>
+    <div className="space-y-5 pb-24">
+      {/* Intestazione */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
+        <div>
+          <h2 className="text-xl font-black tracking-tight text-white flex items-center gap-2">
+            <Calculator className="h-5 w-5 text-emerald-400" />
+            <span>
+              Pro <span className="text-emerald-400">GigSplit</span>
+            </span>
+          </h2>
+          <p className="text-xs text-zinc-400">
+            Ripartizione trasparente di cachet, rimborsi e cassa band
+          </p>
+        </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="sm:col-span-2">
-                <label className="block text-xs text-zinc-400 mb-1">Locale / Evento</label>
-                <input
-                  type="text"
-                  value={eventName}
-                  onChange={(e) => setEventName(e.target.value)}
-                  className="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-white"
-                />
-              </div>
-              <div>
-                <label className="block text-xs text-zinc-400 mb-1">Data</label>
-                <input
-                  type="date"
-                  value={eventDate}
-                  onChange={(e) => setEventDate(e.target.value)}
-                  className="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-white"
-                />
-              </div>
-            </div>
+        <button
+          type="button"
+          onClick={copySummary}
+          disabled={data.members.length === 0}
+          className="flex items-center gap-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 disabled:opacity-40 px-4 py-2 text-xs font-black text-zinc-950 shadow transition"
+        >
+          {copied ? (
+            <>
+              <Check className="h-4 w-4" /> Riepilogo Copiato!
+            </>
+          ) : (
+            <>
+              <Share2 className="h-4 w-4" /> Copia Riepilogo Band
+            </>
+          )}
+        </button>
+      </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs text-zinc-400 mb-1">
-                  Cachet Pattuito (€)
-                </label>
-                <input
-                  type="number"
-                  value={grossTotal}
-                  onChange={(e) => setGrossTotal(Number(e.target.value) || 0)}
-                  className="w-full rounded-xl bg-zinc-950 border border-amber-500/50 px-3 py-2.5 text-lg font-black text-amber-400"
-                />
-              </div>
-              <div>
-                <label className="block text-xs text-zinc-400 mb-1">Regime IVA</label>
-                <select
-                  value={vatMode}
-                  onChange={(e) =>
-                    setVatMode(e.target.value as "none" | "included22" | "excluded22")
-                  }
-                  className="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-3 text-sm text-white"
-                >
-                  <option value="none">Esente / Forfettario / Netto IVA</option>
-                  <option value="included22">IVA 22% già inclusa nel cachet</option>
-                  <option value="excluded22">Cachet + IVA 22% a parte</option>
-                </select>
-              </div>
-            </div>
+      {/* Dati Serata & Cachet */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 rounded-2xl border border-zinc-800 bg-zinc-900/50 p-4">
+        <div>
+          <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
+            Locale / Evento
+          </label>
+          <input
+            type="text"
+            placeholder="Es. Live Club Milano"
+            value={data.gigName}
+            onChange={(e) => setData({ ...data, gigName: e.target.value })}
+            className="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm font-bold text-white"
+          />
+        </div>
 
-            {/* PERCENTUALI FISCALI E AGENZIA */}
-            <div className="pt-2 border-t border-zinc-800">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-400 mb-3">
-                <Percent className="h-3.5 w-3.5 text-amber-500" /> Trattenute (%)
-              </div>
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-[11px] text-zinc-400 mb-1">Agenzia (%)</label>
-                  <input
-                    type="number"
-                    step="0.5"
-                    value={agencyPct}
-                    onChange={(e) => setAgencyPct(Number(e.target.value) || 0)}
-                    className="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] text-zinc-400 mb-1">Ritenuta (%)</label>
-                  <input
-                    type="number"
-                    step="0.5"
-                    value={withholdingPct}
-                    onChange={(e) => setWithholdingPct(Number(e.target.value) || 0)}
-                    className="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] text-zinc-400 mb-1">
-                    INPS/ENPALS (%)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    value={enpalsPct}
-                    onChange={(e) => setEnpalsPct(Number(e.target.value) || 0)}
-                    className="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-white"
-                  />
-                </div>
-              </div>
-            </div>
+        <div>
+          <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
+            Data Serata
+          </label>
+          <input
+            type="date"
+            value={data.gigDate}
+            onChange={(e) => setData({ ...data, gigDate: e.target.value })}
+            className="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-white"
+          />
+        </div>
 
-            {/* SPESE VIVE PRIMA DELLA DIVISIONE */}
-            <div className="pt-2 border-t border-zinc-800">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-400 mb-3">
-                <Fuel className="h-3.5 w-3.5 text-amber-500" /> Spese da detrarre prima della divisione (€)
-              </div>
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-[11px] text-zinc-400 mb-1">Viaggio / Benzina</label>
-                  <input
-                    type="number"
-                    value={travelExpense}
-                    onChange={(e) => setTravelExpense(Number(e.target.value) || 0)}
-                    className="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] text-zinc-400 mb-1">Service / Extra</label>
-                  <input
-                    type="number"
-                    value={gearRentalExpense}
-                    onChange={(e) => setGearRentalExpense(Number(e.target.value) || 0)}
-                    className="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] text-zinc-400 mb-1">Fonico Fisso</label>
-                  <input
-                    type="number"
-                    value={soundTechFee}
-                    onChange={(e) => setSoundTechFee(Number(e.target.value) || 0)}
-                    className="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-white"
-                  />
-                </div>
-              </div>
-            </div>
+        <div>
+          <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
+            Cachet Totale (€)
+          </label>
+          <input
+            type="number"
+            min={0}
+            step="10"
+            value={data.totalCachet || ""}
+            placeholder="0"
+            onChange={(e) =>
+              setData({ ...data, totalCachet: Number(e.target.value) || 0 })
+            }
+            className="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 font-mono text-sm font-black text-emerald-400"
+          />
+        </div>
+
+        <div>
+          <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
+            Cassa Comune Band (%)
+          </label>
+          <input
+            type="number"
+            min={0}
+            max={100}
+            value={data.bandFundPercent || ""}
+            placeholder="0"
+            onChange={(e) =>
+              setData({
+                ...data,
+                bandFundPercent: Math.min(
+                  100,
+                  Math.max(0, Number(e.target.value) || 0)
+                ),
+              })
+            }
+            className="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 font-mono text-sm text-white"
+          />
+        </div>
+      </div>
+
+      {/* Schede Riepilogo Numerico */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4">
+          <div className="flex items-center gap-2 text-xs font-semibold text-zinc-400">
+            <Receipt className="h-4 w-4 text-sky-400" />
+            <span>Totale Rimborsi Spese</span>
           </div>
+          <p className="mt-1 font-mono text-2xl font-black text-white">
+            € {totalExpenses.toFixed(2)}
+          </p>
+        </div>
 
-          {/* GESTIONE MEMBRI BAND E QUOTE */}
-          <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5 space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-sm font-bold text-white">
-                <Users className="h-4 w-4 text-amber-500" /> Formazione & Quote
-              </div>
-              <button
-                onClick={addMember}
-                className="flex items-center gap-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 px-2.5 py-1.5 text-xs font-semibold text-amber-400 border border-zinc-700"
-              >
-                <Plus className="h-3.5 w-3.5" /> Aggiungi Elemento
-              </button>
-            </div>
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4">
+          <div className="flex items-center gap-2 text-xs font-semibold text-zinc-400">
+            <Wallet className="h-4 w-4 text-violet-400" />
+            <span>Accantonato Cassa Band</span>
+          </div>
+          <p className="mt-1 font-mono text-2xl font-black text-white">
+            € {bandFundAmount.toFixed(2)}
+          </p>
+        </div>
 
-            <div className="space-y-2">
-              {members.map((m) => (
-                <div key={m.id} className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    value={m.name}
-                    onChange={(e) => updateMember(m.id, { name: e.target.value })}
-                    className="flex-1 rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-white"
-                  />
-                  <select
-                    value={m.shareWeight}
-                    onChange={(e) =>
-                      updateMember(m.id, { shareWeight: Number(e.target.value) })
-                    }
-                    className="w-28 rounded-xl bg-zinc-950 border border-zinc-700 px-2.5 py-2 text-xs font-bold text-amber-400"
-                  >
-                    <option value={0.5}>0.5x (Mezza)</option>
-                    <option value={1}>1.0x (Standard)</option>
-                    <option value={1.25}>1.25x (+25%)</option>
-                    <option value={1.5}>1.5x (+50%)</option>
-                    <option value={2}>2.0x (Doppia)</option>
-                  </select>
-                  {members.length > 1 && (
+        <div className="rounded-2xl border border-emerald-400/30 bg-emerald-400/10 p-4">
+          <div className="flex items-center gap-2 text-xs font-bold text-emerald-300">
+            <Users className="h-4 w-4" />
+            <span>Quota Netta a Musicista</span>
+          </div>
+          <p className="mt-1 font-mono text-2xl font-black text-emerald-400">
+            € {sharePerMember.toFixed(2)}
+          </p>
+        </div>
+      </div>
+
+      {/* Lista Musicisti & Spese */}
+      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-4 space-y-3">
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-black text-white">
+            Componenti Band ({data.members.length})
+          </h3>
+          <button
+            type="button"
+            onClick={addMember}
+            className="flex items-center gap-1 rounded-xl bg-emerald-400 hover:bg-emerald-300 px-3.5 py-2 text-xs font-black text-zinc-950"
+          >
+            <Plus className="h-3.5 w-3.5" /> Aggiungi Musicista
+          </button>
+        </div>
+
+        {data.members.length === 0 ? (
+          <div className="py-10 text-center space-y-2">
+            <p className="text-xs text-zinc-400">
+              Nessun componente inserito. Aggiungi i membri della band per calcolare le quote.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            {data.members.map((member, idx) => {
+              const totalToReceive =
+                sharePerMember + (Number(member.expense) || 0);
+              return (
+                <div
+                  key={member.id}
+                  className="grid grid-cols-12 gap-2 items-center rounded-xl border border-zinc-800 bg-zinc-950 p-3"
+                >
+                  <div className="col-span-12 sm:col-span-4">
+                    <input
+                      type="text"
+                      placeholder={`Nome musicista ${idx + 1}`}
+                      value={member.name}
+                      onChange={(e) =>
+                        updateMember(member.id, { name: e.target.value })
+                      }
+                      className="w-full rounded-lg bg-zinc-900 border border-zinc-700 px-2.5 py-1.5 text-xs font-bold text-white"
+                    />
+                  </div>
+
+                  <div className="col-span-6 sm:col-span-3">
+                    <input
+                      type="text"
+                      placeholder="Ruolo (es. Batteria)"
+                      value={member.role}
+                      onChange={(e) =>
+                        updateMember(member.id, { role: e.target.value })
+                      }
+                      className="w-full rounded-lg bg-zinc-900 border border-zinc-700 px-2.5 py-1.5 text-xs text-zinc-300"
+                    />
+                  </div>
+
+                  <div className="col-span-6 sm:col-span-2">
+                    <div className="relative">
+                      <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[11px] text-zinc-500">
+                        Spese €
+                      </span>
+                      <input
+                        type="number"
+                        min={0}
+                        value={member.expense || ""}
+                        placeholder="0"
+                        onChange={(e) =>
+                          updateMember(member.id, {
+                            expense: Number(e.target.value) || 0,
+                          })
+                        }
+                        className="w-full rounded-lg bg-zinc-900 border border-zinc-700 pl-14 pr-2 py-1.5 font-mono text-xs text-white text-right"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="col-span-10 sm:col-span-2 text-right">
+                    <span className="text-[10px] uppercase text-zinc-500 block">
+                      Totale Dovuto
+                    </span>
+                    <span className="font-mono text-sm font-black text-emerald-400">
+                      € {totalToReceive.toFixed(2)}
+                    </span>
+                  </div>
+
+                  <div className="col-span-2 sm:col-span-1 flex justify-end">
                     <button
-                      onClick={() => removeMember(m.id)}
-                      className="p-2 text-zinc-500 hover:text-red-400"
+                      type="button"
+                      onClick={() => removeMember(member.id)}
+                      className="p-1.5 text-zinc-500 hover:text-red-400"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* COLONNA DESTRA: RIEPILOGO NETTO E WHATSAPP */}
-        <div className="lg:col-span-5 space-y-5">
-          <div className="rounded-2xl border border-amber-500/40 bg-zinc-900/90 p-6 space-y-4">
-            <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">
-                Quota Standard (1.0x) Netto in Tasca
-              </span>
-              <div className="text-4xl font-black text-emerald-400 mt-1 tabular-nums">
-                {formatEuro(singleShareNet)}
-              </div>
-              <p className="text-xs text-zinc-400 mt-1">
-                Totale netto band da dividere:{" "}
-                <strong className="text-white">{formatEuro(distributableNet)}</strong>
-              </p>
-            </div>
-
-            {/* DETTAGLIO VOCI */}
-            <div className="space-y-1.5 border-y border-zinc-800 py-3 text-xs">
-              <div className="flex justify-between text-zinc-300">
-                <span>Imponibile base:</span>
-                <span className="font-mono">{formatEuro(taxableBase)}</span>
-              </div>
-              {vatAmount > 0 && (
-                <div className="flex justify-between text-zinc-400">
-                  <span>IVA (22%):</span>
-                  <span className="font-mono">{formatEuro(vatAmount)}</span>
-                </div>
-              )}
-              {agencyFee > 0 && (
-                <div className="flex justify-between text-red-400">
-                  <span>Agenzia ({agencyPct}%):</span>
-                  <span className="font-mono">-{formatEuro(agencyFee)}</span>
-                </div>
-              )}
-              {withholdingAmount > 0 && (
-                <div className="flex justify-between text-red-400">
-                  <span>Ritenuta d&apos;acconto ({withholdingPct}%):</span>
-                  <span className="font-mono">-{formatEuro(withholdingAmount)}</span>
-                </div>
-              )}
-              {enpalsAmount > 0 && (
-                <div className="flex justify-between text-red-400">
-                  <span>INPS / Ex-ENPALS ({enpalsPct}%):</span>
-                  <span className="font-mono">-{formatEuro(enpalsAmount)}</span>
-                </div>
-              )}
-              {totalExpenses > 0 && (
-                <div className="flex justify-between text-amber-400">
-                  <span>Spese & Fonico rimborsati:</span>
-                  <span className="font-mono">-{formatEuro(totalExpenses)}</span>
-                </div>
-              )}
-            </div>
-
-            {/* RIPARTIZIONE NOMINATIVA */}
-            <div className="space-y-2">
-              <p className="text-xs font-bold uppercase tracking-wider text-zinc-400">
-                Ripartizione Elementi
-              </p>
-              {members.map((m) => (
-                <div
-                  key={m.id}
-                  className="flex items-center justify-between rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm"
-                >
-                  <span className="font-medium text-zinc-200">
-                    {m.name}{" "}
-                    <span className="text-xs text-zinc-500">({m.shareWeight}x)</span>
-                  </span>
-                  <span className="font-mono font-bold text-emerald-400">
-                    {formatEuro(singleShareNet * (m.shareWeight || 0))}
-                  </span>
-                </div>
-              ))}
-            </div>
-
-            {/* AZIONI WHATSAPP E SALVATAGGIO */}
-            <div className="grid grid-cols-2 gap-2.5 pt-2">
-              <button
-                onClick={handleCopyWhatsapp}
-                className="flex items-center justify-center gap-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 py-3 px-3 text-xs font-black text-zinc-950 transition-colors"
-              >
-                {copied ? (
-                  <>
-                    <Check className="h-4 w-4" /> COPIATO!
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-4 w-4" /> COPIA WHATSAPP
-                  </>
-                )}
-              </button>
-
-              <button
-                onClick={handleSaveGig}
-                className="flex items-center justify-center gap-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 py-3 px-3 text-xs font-bold text-white border border-zinc-700"
-              >
-                <Save className="h-4 w-4 text-amber-500" /> SALVA SERATA
-              </button>
-            </div>
-          </div>
-
-          {/* STORICO SERATE SALVATE */}
-          {savedGigs.length > 0 && (
-            <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-4 space-y-2.5">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-400">
-                Storico Serate ({savedGigs.length})
-              </h3>
-              <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
-                {savedGigs.map((g) => (
-                  <div
-                    key={g.id}
-                    className="flex items-center justify-between rounded-xl bg-zinc-950 border border-zinc-800 p-3 text-xs"
-                  >
-                    <div>
-                      <p className="font-bold text-white">{g.eventName}</p>
-                      <p className="text-zinc-400">
-                        {g.date} • Lordo: {formatEuro(g.grossAmount)} • Quota:{" "}
-                        <span className="text-emerald-400 font-bold">
-                          {formatEuro(g.netPerStandardShare)}
-                        </span>
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <button
-                        onClick={() => navigator.clipboard.writeText(g.summaryText)}
-                        title="Copia riepilogo"
-                        className="p-1.5 text-zinc-400 hover:text-emerald-400"
-                      >
-                        <Copy className="h-4 w-4" />
-                      </button>
-                      <button
-                        onClick={() => handleDeleteGig(g.id)}
-                        title="Elimina"
-                        className="p-1.5 text-zinc-400 hover:text-red-400"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
                   </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );
