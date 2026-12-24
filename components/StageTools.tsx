@@ -28,6 +28,51 @@ const NOTE_STRINGS = [
   "B",
 ];
 
+const TEXTS = {
+  it: {
+    intro: "Metronomo ad alta precisione con Tap Tempo e accordatore cromatico per il palco.",
+    tabMetronome: "Metronomo",
+    tabTuner: "Accordatore",
+    stopClick: "FERMA",
+    startClick: "AVVIA CLICK",
+    tapTempo: "TAP TEMPO",
+    beatsLabel: "Battiti per Misura",
+    soundLabel: "Suono Click",
+    sndWood: "Legno",
+    sndBeep: "Beep",
+    sndHihat: "Hi-Hat",
+    micError:
+      "Permesso microfono negato. Abilita il microfono nel browser per accordare.",
+    flat: "-50 (Calante)",
+    sharp: "+50 (Crescente)",
+    inTune: "ACCORDATO",
+    listening: "IN ASCOLTO",
+    stopTuner: "Ferma Accordatore",
+    startTuner: "Attiva Microfono",
+  },
+  en: {
+    intro: "High-precision metronome with Tap Tempo and chromatic stage tuner.",
+    tabMetronome: "Metronome",
+    tabTuner: "Tuner",
+    stopClick: "STOP",
+    startClick: "START CLICK",
+    tapTempo: "TAP TEMPO",
+    beatsLabel: "Beats per Measure",
+    soundLabel: "Click Sound",
+    sndWood: "Wood",
+    sndBeep: "Beep",
+    sndHihat: "Hi-Hat",
+    micError:
+      "Microphone permission denied. Enable microphone access in your browser to tune.",
+    flat: "-50 (Flat)",
+    sharp: "+50 (Sharp)",
+    inTune: "IN TUNE",
+    listening: "LISTENING",
+    stopTuner: "Stop Tuner",
+    startTuner: "Enable Microphone",
+  },
+};
+
 function autoCorrelate(buf: Float32Array, sampleRate: number): number {
   let size = buf.length;
   let rms = 0;
@@ -85,7 +130,8 @@ function autoCorrelate(buf: Float32Array, sampleRate: number): number {
   return sampleRate / T0;
 }
 
-export default function StageTools() {
+export default function StageTools({ lang = "it" }: { lang?: "it" | "en" }) {
+  const t = TEXTS[lang];
   const [activeTool, setActiveTool] = useState<"metronome" | "tuner">(
     "metronome"
   );
@@ -244,9 +290,7 @@ export default function StageTools() {
       };
       updatePitch();
     } catch {
-      setTunerError(
-        "Permesso microfono negato. Abilita il microfono nel browser per accordare."
-      );
+      setTunerError(t.micError);
     }
   };
 
@@ -256,6 +300,9 @@ export default function StageTools() {
 
   return (
     <div className="space-y-2.5 pb-20">
+      {/* Breve Descrizione Sezione */}
+      <p className="text-xs text-zinc-400 px-1">{t.intro}</p>
+
       {/* Selettore Compatto Metronomo / Accordatore */}
       <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900/80 p-1">
         <button
@@ -270,7 +317,7 @@ export default function StageTools() {
           }`}
         >
           <Timer className="h-3.5 w-3.5" />
-          <span>Metronomo</span>
+          <span>{t.tabMetronome}</span>
         </button>
 
         <button
@@ -285,7 +332,7 @@ export default function StageTools() {
           }`}
         >
           <Sliders className="h-3.5 w-3.5" />
-          <span>Accordatore</span>
+          <span>{t.tabTuner}</span>
         </button>
       </div>
       {activeTool === "metronome" ? (
@@ -346,7 +393,7 @@ export default function StageTools() {
             className="w-full accent-emerald-400 cursor-pointer"
           />
 
-          {/* Pulsanti Avvia & Tap affiancati su mobile */}
+          {/* Pulsanti Avvia & Tap affiancati */}
           <div className="grid grid-cols-2 gap-2">
             <button
               onClick={() => setIsPlaying(!isPlaying)}
@@ -358,11 +405,11 @@ export default function StageTools() {
             >
               {isPlaying ? (
                 <>
-                  <Square className="h-4 w-4 fill-current" /> FERMA
+                  <Square className="h-4 w-4 fill-current" /> {t.stopClick}
                 </>
               ) : (
                 <>
-                  <Play className="h-4 w-4 fill-current" /> AVVIA CLICK
+                  <Play className="h-4 w-4 fill-current" /> {t.startClick}
                 </>
               )}
             </button>
@@ -371,7 +418,7 @@ export default function StageTools() {
               onClick={handleTapTempo}
               className="rounded-xl border border-emerald-400/40 bg-emerald-400/10 hover:bg-emerald-400/20 py-3 text-xs sm:text-sm font-black text-emerald-300 active:scale-95 transition"
             >
-              TAP TEMPO
+              {t.tapTempo}
             </button>
           </div>
 
@@ -379,7 +426,7 @@ export default function StageTools() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-zinc-800/80">
             <div>
               <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-400 mb-1.5">
-                Battiti per Misura
+                {t.beatsLabel}
               </label>
               <div className="grid grid-cols-5 gap-1">
                 {[2, 3, 4, 5, 6].map((num) => (
@@ -400,14 +447,14 @@ export default function StageTools() {
 
             <div>
               <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-400 mb-1.5">
-                Suono Click
+                {t.soundLabel}
               </label>
               <div className="grid grid-cols-3 gap-1">
                 {(
                   [
-                    { id: "woodblock", label: "Legno" },
-                    { id: "beep", label: "Beep" },
-                    { id: "hihat", label: "Hi-Hat" },
+                    { id: "woodblock", label: t.sndWood },
+                    { id: "beep", label: t.sndBeep },
+                    { id: "hihat", label: t.sndHihat },
                   ] as { id: ClickSoundType; label: string }[]
                 ).map((snd) => (
                   <button
@@ -475,15 +522,15 @@ export default function StageTools() {
               )}
             </div>
             <div className="flex justify-between text-[10px] font-mono text-zinc-500 px-1">
-              <span>-50 (Calante)</span>
+              <span>{t.flat}</span>
               <span className="text-emerald-400 font-bold">
                 {isTunerActive && detectedNote !== "--"
                   ? Math.abs(centsOff) <= 5
-                    ? "ACCORDATO"
+                    ? t.inTune
                     : `${centsOff > 0 ? "+" : ""}${centsOff} cents`
-                  : "IN ASCOLTO"}
+                  : t.listening}
               </span>
-              <span>+50 (Crescente)</span>
+              <span>{t.sharp}</span>
             </div>
           </div>
 
@@ -497,11 +544,11 @@ export default function StageTools() {
           >
             {isTunerActive ? (
               <>
-                <MicOff className="h-4 w-4" /> Ferma Accordatore
+                <MicOff className="h-4 w-4" /> {t.stopTuner}
               </>
             ) : (
               <>
-                <Mic className="h-4 w-4" /> Attiva Microfono
+                <Mic className="h-4 w-4" /> {t.startTuner}
               </>
             )}
           </button>
