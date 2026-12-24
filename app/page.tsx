@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import StageTools from "@/components/StageTools";
 import SetlistManager from "@/components/SetlistManager";
+import GigSplitCalculator from "@/components/GigSplitCalculator";
 import { exportFullBackup, importFullBackup } from "@/lib/storage";
 
 type TabId = "setlist" | "stageplot" | "gigsplit" | "vault" | "tools";
@@ -83,7 +84,6 @@ export default function GigVaultApp() {
           })}
         </nav>
 
-        {/* BACKUP RAPIDO LOCALE */}
         <div className="mt-auto border-t border-zinc-800 pt-4 space-y-2">
           <p className="px-2 text-[11px] uppercase tracking-wider text-zinc-500 font-semibold">
             Backup Offline (.JSON)
@@ -106,6 +106,7 @@ export default function GigVaultApp() {
           </div>
         </div>
       </aside>
+
       {/* HEADER MOBILE */}
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-zinc-800 bg-zinc-950/90 px-4 py-3 backdrop-blur md:hidden">
         <div className="flex items-center gap-2">
@@ -137,16 +138,11 @@ export default function GigVaultApp() {
         <div className="mx-auto max-w-6xl p-4 md:p-8">
           {activeTab === "setlist" && <SetlistManager />}
           {activeTab === "tools" && <StageTools />}
+          {activeTab === "gigsplit" && <GigSplitCalculator />}
           {activeTab === "stageplot" && (
             <PlaceholderCard
-              title="3. Stage Plot & Input List Adattivo"
+              title="4. Stage Plot & Input List Adattivo"
               desc="Prossimo step: Setup Master della band con clonazione rapida per palchi piccoli o riduzione canali, più export PDF pulito per il fonico."
-            />
-          )}
-          {activeTab === "gigsplit" && (
-            <PlaceholderCard
-              title="4. Pro GigSplit (Cachet & Fiscalità)"
-              desc="Calcolo dal lordo al netto con ritenuta d'acconto, IVA/forfettario, INPS/Ex-ENPALS, percentuale agenzia, rimborsi spese e riepilogo WhatsApp."
             />
           )}
           {activeTab === "vault" && (
