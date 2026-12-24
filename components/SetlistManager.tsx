@@ -16,9 +16,9 @@ import {
   Check,
   X,
   Copy,
-  FileText,
   Music,
   Volume2,
+  BookmarkPlus,
 } from "lucide-react";
 import { playClickSound, ClickSoundType } from "@/lib/audioEngine";
 import { loadStoreData, saveStoreData } from "@/lib/storage";
@@ -31,7 +31,6 @@ export interface SongItem {
   timeSignature: string;
   key: string;
   durationSec: number;
-  notes?: string;
   lyrics?: string;
 }
 
@@ -48,10 +47,35 @@ const DEFAULT_SETLISTS: Setlist[] = [
     songs: [],
   },
 ];
+
+const QUICK_SECTIONS = [
+  "[Intro]",
+  "[Strofa]",
+  "[Ritornello]",
+  "[Bridge]",
+  "[Solo]",
+  "[Finale]",
+];
+
+const QUICK_CHORDS = [
+  "[C]",
+  "[D]",
+  "[E]",
+  "[F]",
+  "[G]",
+  "[A]",
+  "[B]",
+  "[Am]",
+  "[Em]",
+  "[Dm]",
+  "[Bm]",
+  "[G7]",
+];
+
 const TEXTS = {
   it: {
     intro:
-      "Crea le tue scalette live con metronomo per singolo brano, testi a scorrimento e modalità palco.",
+      "Tocca un brano in scaletta per aprire subito testo, accordi e metronomo. Usa la Modalità Palco a schermo intero.",
     newSetlist: "Nuova",
     cloneSetlist: "Clona",
     promptNewSetlist: "Nome nuova scaletta:",
@@ -59,40 +83,43 @@ const TEXTS = {
     confirmDeleteSetlist: "Eliminare la scaletta",
     tracksCount: "brani",
     totalTime: "Totale",
-    btnHideLyrics: "Nascondi Testo",
-    btnShowLyrics: "Testo / Accordi",
     btnStageMode: "Modalità Palco",
     btnExitStage: "Esci dal Palco",
-    editTrackTitle: "Modifica Brano",
+    editTrackTitle: "Modifica Brano & Spartito",
     addTrackTitle: "Aggiungi Brano alla Scaletta",
     phTitle: "Titolo brano *",
     phArtist: "Artista / Autore",
     phKey: "Tonalità (es. Am)",
     lblDuration: "Durata:",
-    phNotes: "Note tecniche (es. Attacco batteria)",
-    phLyrics: "Incolla qui testo e accordi del brano (opzionale)...",
+    quickSectionsLbl: "Sezioni:",
+    quickChordsLbl: "Accordi:",
+    btnAddNote: "+ Nota inline",
+    promptInlineNote: "Inserisci nota da mostrare sul testo (es. Stop batteria):",
+    phLyrics:
+      "Scrivi o incolla qui testo, accordi tra parentesi quadre [Am] [G] e sezioni [Ritornello]...",
     btnCancel: "Annulla",
     btnSaveChanges: "Salva Modifiche",
     btnAddToSetlist: "Aggiungi alla Scaletta",
     emptySetlistTitle: "Questa scaletta è ancora vuota",
     emptySetlistSub:
-      "Usa il modulo qui sopra per inserire il primo brano con BPM, durata e testo.",
+      "Usa il modulo qui sopra per inserire il primo brano con BPM, durata, accordi e testo.",
     upBtn: "Sposta su",
     downBtn: "Sposta giù",
     editBtn: "Modifica",
     deleteBtn: "Elimina",
-    liveDeckLabel: "LIVE CUE",
+    closeSheetBtn: "Chiudi Testo",
+    liveDeckLabel: "SPARTITO LIVE",
     stopBtn: "STOP",
     clickBtn: "CLICK",
     prevBtn: "Prec",
     nextBtn: "Succ",
     scrollLabel: "Scroll",
     noLyricsMsg:
-      "Nessun testo inserito per questo brano. Premi 'Modifica' sull'elenco brani per aggiungerlo.",
+      "Nessun testo inserito per questo brano. Premi 'Modifica' per scrivere testo, accordi e sezioni.",
   },
   en: {
     intro:
-      "Build live setlists with per-song metronome click, auto-scroll lyrics and full-screen stage mode.",
+      "Tap any song in the setlist to open lyrics, chords and metronome right away. Use Stage Mode for full-screen view.",
     newSetlist: "New",
     cloneSetlist: "Clone",
     promptNewSetlist: "New setlist name:",
@@ -100,36 +127,39 @@ const TEXTS = {
     confirmDeleteSetlist: "Delete setlist",
     tracksCount: "songs",
     totalTime: "Total",
-    btnHideLyrics: "Hide Lyrics",
-    btnShowLyrics: "Lyrics / Chords",
     btnStageMode: "Stage Mode",
     btnExitStage: "Exit Stage",
-    editTrackTitle: "Edit Song",
+    editTrackTitle: "Edit Song & Lead Sheet",
     addTrackTitle: "Add Song to Setlist",
     phTitle: "Song title *",
     phArtist: "Artist / Composer",
     phKey: "Key (e.g. Am)",
     lblDuration: "Duration:",
-    phNotes: "Stage cues (e.g. Drum count-in)",
-    phLyrics: "Paste song lyrics and chords here (optional)...",
+    quickSectionsLbl: "Sections:",
+    quickChordsLbl: "Chords:",
+    btnAddNote: "+ Inline Note",
+    promptInlineNote: "Enter inline note to display on sheet (e.g. Drum stop):",
+    phLyrics:
+      "Type or paste lyrics, chords in brackets [Am] [G] and sections [Chorus]...",
     btnCancel: "Cancel",
     btnSaveChanges: "Save Changes",
     btnAddToSetlist: "Add to Setlist",
     emptySetlistTitle: "This setlist is still empty",
     emptySetlistSub:
-      "Use the form above to add your first song with BPM, duration and lyrics.",
+      "Use the form above to add your first song with BPM, duration, chords and lyrics.",
     upBtn: "Move up",
     downBtn: "Move down",
     editBtn: "Edit",
     deleteBtn: "Delete",
-    liveDeckLabel: "LIVE CUE",
+    closeSheetBtn: "Close Sheet",
+    liveDeckLabel: "LIVE SHEET",
     stopBtn: "STOP",
     clickBtn: "CLICK",
     prevBtn: "Prev",
     nextBtn: "Next",
     scrollLabel: "Scroll",
     noLyricsMsg:
-      "No lyrics added for this song yet. Tap 'Edit' in the song list to add them.",
+      "No lyrics added for this song yet. Tap 'Edit' to add lyrics, chords and sections.",
   },
 };
 interface Props {
@@ -148,8 +178,8 @@ export default function SetlistManager({
   const [isLoaded, setIsLoaded] = useState(false);
 
   const [selectedSongId, setSelectedSongId] = useState<string>("");
-  const [isStageMode, setIsStageMode] = useState(false);
-  const [showLyricsPanel, setShowLyricsPanel] = useState(false);
+  const [isSheetOpen, setIsSheetOpen] = useState<boolean>(false);
+  const [isStageMode, setIsStageMode] = useState<boolean>(false);
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentBeat, setCurrentBeat] = useState(0);
@@ -158,6 +188,7 @@ export default function SetlistManager({
   const [autoScroll, setAutoScroll] = useState(false);
   const [scrollSpeed, setScrollSpeed] = useState(2);
   const lyricsContainerRef = useRef<HTMLDivElement | null>(null);
+  const lyricsTextareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   const [editingSongId, setEditingSongId] = useState<string | null>(null);
   const [formTitle, setFormTitle] = useState("");
@@ -167,7 +198,6 @@ export default function SetlistManager({
   const [formKey, setFormKey] = useState("");
   const [formDurationMin, setFormDurationMin] = useState("3");
   const [formDurationSec, setFormDurationSec] = useState("30");
-  const [formNotes, setFormNotes] = useState("");
   const [formLyrics, setFormLyrics] = useState("");
 
   const audioCtxRef = useRef<AudioContext | null>(null);
@@ -196,6 +226,7 @@ export default function SetlistManager({
   useEffect(() => {
     if (isLoaded) saveStoreData("setlists", setlists);
   }, [setlists, isLoaded]);
+
   const activeSetlist =
     setlists.find((s) => s.id === activeSetlistId) || setlists[0];
   const songs = activeSetlist?.songs || [];
@@ -255,16 +286,47 @@ export default function SetlistManager({
       if (timerIDRef.current) clearTimeout(timerIDRef.current);
     };
   }, [isPlaying, activeSong, scheduler]);
-
   useEffect(() => {
     if (!autoScroll || !lyricsContainerRef.current) return;
+    // Calibrato lento: a velocità 1 avanza di 1px ogni ~140ms (dolcissimo), a 10 ogni ~14ms
+    const stepMs = Math.max(14, Math.round(150 - scrollSpeed * 13.5));
     const interval = window.setInterval(() => {
       if (lyricsContainerRef.current) {
-        lyricsContainerRef.current.scrollTop += scrollSpeed * 0.6;
+        lyricsContainerRef.current.scrollTop += 1;
       }
-    }, 30);
+    }, stepMs);
     return () => clearInterval(interval);
   }, [autoScroll, scrollSpeed]);
+
+  const insertTokenInLyrics = (token: string) => {
+    const textarea = lyricsTextareaRef.current;
+    if (!textarea) {
+      setFormLyrics((prev) => `${prev}${prev ? " " : ""}${token} `);
+      return;
+    }
+    const start = textarea.selectionStart ?? formLyrics.length;
+    const end = textarea.selectionEnd ?? formLyrics.length;
+    const isSection =
+      token.startsWith("[") &&
+      (token.includes("Intro") ||
+        token.includes("Strofa") ||
+        token.includes("Ritornello") ||
+        token.includes("Bridge") ||
+        token.includes("Solo") ||
+        token.includes("Finale") ||
+        token.includes("Nota:"));
+    const insertion = isSection ? `\n${token}\n` : `${token} `;
+    const updated =
+      formLyrics.slice(0, start) + insertion + formLyrics.slice(end);
+    setFormLyrics(updated);
+
+    setTimeout(() => {
+      textarea.focus();
+      const cursorPos = start + insertion.length;
+      textarea.setSelectionRange(cursorPos, cursorPos);
+    }, 10);
+  };
+
   const resetForm = () => {
     setEditingSongId(null);
     setFormTitle("");
@@ -274,7 +336,6 @@ export default function SetlistManager({
     setFormKey("");
     setFormDurationMin("3");
     setFormDurationSec("30");
-    setFormNotes("");
     setFormLyrics("");
   };
 
@@ -289,7 +350,6 @@ export default function SetlistManager({
     const secs = (song.durationSec || 0) % 60;
     setFormDurationMin(String(mins));
     setFormDurationSec(String(secs));
-    setFormNotes(song.notes || "");
     setFormLyrics(song.lyrics || "");
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -310,7 +370,6 @@ export default function SetlistManager({
       timeSignature: formTimeSig || "4/4",
       key: formKey.trim(),
       durationSec: totalSec,
-      notes: formNotes.trim(),
       lyrics: formLyrics,
     };
 
@@ -327,8 +386,9 @@ export default function SetlistManager({
       })
     );
 
-    if (!editingSongId) {
-      setSelectedSongId(songData.id);
+    setSelectedSongId(songData.id);
+    if (songData.lyrics?.trim()) {
+      setIsSheetOpen(true);
     }
     resetForm();
   };
@@ -356,6 +416,7 @@ export default function SetlistManager({
     );
     if (selectedSongId === id) {
       setIsPlaying(false);
+      setIsSheetOpen(false);
     }
   };
 
@@ -363,6 +424,7 @@ export default function SetlistManager({
     if (songs.length === 0) return;
     const nextIdx = (activeSongIndex + 1) % songs.length;
     setSelectedSongId(songs[nextIdx].id);
+    setIsSheetOpen(true);
     if (lyricsContainerRef.current) lyricsContainerRef.current.scrollTop = 0;
   };
 
@@ -370,7 +432,50 @@ export default function SetlistManager({
     if (songs.length === 0) return;
     const prevIdx = (activeSongIndex - 1 + songs.length) % songs.length;
     setSelectedSongId(songs[prevIdx].id);
+    setIsSheetOpen(true);
     if (lyricsContainerRef.current) lyricsContainerRef.current.scrollTop = 0;
+  };
+
+  const renderFormattedLyrics = (raw?: string) => {
+    if (!raw || !raw.trim()) {
+      return (
+        <p className="text-xs sm:text-sm text-zinc-500 italic">
+          {t.noLyricsMsg}
+        </p>
+      );
+    }
+    return raw.split("\n").map((line, lineIdx) => {
+      const parts = line.split(/(\[[^\]]+\])/g);
+      return (
+        <div key={lineIdx} className="min-h-[1.4em]">
+          {parts.map((part, pIdx) => {
+            if (part.startsWith("[") && part.endsWith("]")) {
+              const inner = part.slice(1, -1);
+              const isNote = inner.toLowerCase().startsWith("nota:");
+              const isSection =
+                /^(intro|strofa|ritornello|bridge|solo|finale|verse|chorus|outro)/i.test(
+                  inner
+                );
+              return (
+                <span
+                  key={pIdx}
+                  className={`inline-block rounded px-1.5 py-0.5 mx-0.5 font-bold ${
+                    isNote
+                      ? "bg-sky-400/20 text-sky-300 border border-sky-400/40"
+                      : isSection
+                      ? "bg-emerald-400/20 text-emerald-300 border border-emerald-400/40 uppercase tracking-wider text-xs sm:text-sm"
+                      : "bg-amber-300/20 text-amber-300"
+                  }`}
+                >
+                  {part}
+                </span>
+              );
+            }
+            return <span key={pIdx}>{part}</span>;
+          })}
+        </div>
+      );
+    });
   };
 
   const totalDurationSec = songs.reduce(
@@ -487,22 +592,10 @@ export default function SetlistManager({
 
               <button
                 type="button"
-                onClick={() => setShowLyricsPanel(!showLyricsPanel)}
-                className={`flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-bold border transition ${
-                  showLyricsPanel
-                    ? "bg-emerald-400 text-zinc-950 border-emerald-400"
-                    : "bg-zinc-800 text-zinc-200 border-zinc-700"
-                }`}
-              >
-                <FileText className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">
-                  {showLyricsPanel ? t.btnHideLyrics : t.btnShowLyrics}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setIsStageMode(true)}
+                onClick={() => {
+                  setIsSheetOpen(true);
+                  setIsStageMode(true);
+                }}
                 className="flex items-center gap-1 rounded-xl bg-amber-200 hover:bg-amber-100 px-3 py-1.5 text-xs font-black text-zinc-950 shadow"
               >
                 <Maximize2 className="h-3.5 w-3.5" />
@@ -512,7 +605,7 @@ export default function SetlistManager({
           </div>
           <form
             onSubmit={handleSaveSong}
-            className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-3.5 space-y-2.5"
+            className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-3.5 space-y-3"
           >
             <div className="flex items-center justify-between">
               <h3 className="text-xs font-black uppercase tracking-wider text-emerald-400">
@@ -576,8 +669,8 @@ export default function SetlistManager({
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-6 gap-2">
-              <div className="sm:col-span-2 flex items-center gap-1.5 rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1.5 rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-1.5">
                 <span className="text-[11px] text-zinc-400">
                   {t.lblDuration}
                 </span>
@@ -601,22 +694,62 @@ export default function SetlistManager({
                 <span className="text-xs text-zinc-500">s</span>
               </div>
 
-              <input
-                type="text"
-                placeholder={t.phNotes}
-                value={formNotes}
-                onChange={(e) => setFormNotes(e.target.value)}
-                className="sm:col-span-4 rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-xs sm:text-sm text-zinc-200"
+              <button
+                type="button"
+                onClick={() => {
+                  const note = prompt(t.promptInlineNote);
+                  if (note && note.trim()) {
+                    insertTokenInLyrics(`[Nota: ${note.trim()}]`);
+                  }
+                }}
+                className="flex items-center gap-1 rounded-xl bg-sky-400/15 hover:bg-sky-400/25 border border-sky-400/40 px-3 py-2 text-xs font-bold text-sky-300"
+              >
+                <BookmarkPlus className="h-3.5 w-3.5" />
+                <span>{t.btnAddNote}</span>
+              </button>
+            </div>
+            <div className="space-y-1.5 rounded-xl border border-zinc-800 bg-zinc-950/80 p-2.5">
+              <div className="flex flex-wrap items-center gap-1">
+                <span className="text-[10px] font-bold uppercase text-zinc-500 mr-1">
+                  {t.quickSectionsLbl}
+                </span>
+                {QUICK_SECTIONS.map((sec) => (
+                  <button
+                    key={sec}
+                    type="button"
+                    onClick={() => insertTokenInLyrics(sec)}
+                    className="rounded-md bg-emerald-400/15 hover:bg-emerald-400/30 border border-emerald-400/30 px-2 py-0.5 font-mono text-[11px] font-bold text-emerald-300"
+                  >
+                    {sec}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1 pt-1 border-t border-zinc-800/80">
+                <span className="text-[10px] font-bold uppercase text-zinc-500 mr-1">
+                  {t.quickChordsLbl}
+                </span>
+                {QUICK_CHORDS.map((ch) => (
+                  <button
+                    key={ch}
+                    type="button"
+                    onClick={() => insertTokenInLyrics(ch)}
+                    className="rounded-md bg-amber-300/15 hover:bg-amber-300/30 border border-amber-300/30 px-2 py-0.5 font-mono text-[11px] font-bold text-amber-200"
+                  >
+                    {ch}
+                  </button>
+                ))}
+              </div>
+
+              <textarea
+                ref={lyricsTextareaRef}
+                rows={10}
+                placeholder={t.phLyrics}
+                value={formLyrics}
+                onChange={(e) => setFormLyrics(e.target.value)}
+                className="w-full min-h-[220px] rounded-xl bg-zinc-900 border border-zinc-700 p-3 text-sm sm:text-base leading-relaxed text-zinc-100 font-mono focus:border-emerald-400 focus:outline-none"
               />
             </div>
-
-            <textarea
-              rows={2}
-              placeholder={t.phLyrics}
-              value={formLyrics}
-              onChange={(e) => setFormLyrics(e.target.value)}
-              className="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-xs sm:text-sm text-zinc-200 font-mono"
-            />
 
             <div className="flex justify-end">
               <button
@@ -654,7 +787,13 @@ export default function SetlistManager({
                 return (
                   <div
                     key={song.id}
-                    onClick={() => setSelectedSongId(song.id)}
+                    onClick={() => {
+                      setSelectedSongId(song.id);
+                      setIsSheetOpen(true);
+                      if (lyricsContainerRef.current) {
+                        lyricsContainerRef.current.scrollTop = 0;
+                      }
+                    }}
                     className={`flex items-center justify-between gap-2 rounded-xl border p-3 cursor-pointer transition ${
                       isSelected
                         ? "border-emerald-400 bg-emerald-950/20"
@@ -691,11 +830,6 @@ export default function SetlistManager({
                           <span>
                             • {mins}:{String(secs).padStart(2, "0")}
                           </span>
-                          {song.notes && (
-                            <span className="text-amber-200/80 truncate">
-                              • {song.notes}
-                            </span>
-                          )}
                         </div>
                       </div>
                     </div>
@@ -746,8 +880,8 @@ export default function SetlistManager({
           )}
         </>
       )}
-      {(isStageMode || showLyricsPanel) && activeSong && (
-        <div className="flex-1 flex flex-col rounded-2xl border border-zinc-800 bg-zinc-900/80 p-4 space-y-3 min-h-[260px]">
+      {(isStageMode || isSheetOpen) && activeSong && (
+        <div className="flex-1 flex flex-col rounded-2xl border border-emerald-400/40 bg-zinc-900/90 p-4 space-y-3 min-h-[320px]">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-2.5">
             <div>
               <span className="text-[10px] font-black uppercase tracking-widest text-emerald-400">
@@ -761,12 +895,9 @@ export default function SetlistManager({
                   </span>
                 )}
               </h3>
-              {activeSong.notes && (
-                <p className="text-xs text-amber-200">{activeSong.notes}</p>
-              )}
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => setAutoScroll(!autoScroll)}
@@ -780,17 +911,23 @@ export default function SetlistManager({
               </button>
 
               {autoScroll && (
-                <input
-                  type="range"
-                  min={1}
-                  max={6}
-                  value={scrollSpeed}
-                  onChange={(e) => setScrollSpeed(Number(e.target.value))}
-                  className="w-20 accent-emerald-400"
-                />
+                <div className="flex items-center gap-1.5 rounded-xl bg-zinc-950 border border-zinc-700 px-2.5 py-1">
+                  <input
+                    type="range"
+                    min={1}
+                    max={10}
+                    step={1}
+                    value={scrollSpeed}
+                    onChange={(e) => setScrollSpeed(Number(e.target.value))}
+                    className="w-24 accent-emerald-400"
+                  />
+                  <span className="font-mono text-xs font-bold text-emerald-400 w-4 text-center">
+                    {scrollSpeed}
+                  </span>
+                </div>
               )}
 
-              {isStageMode && (
+              {isStageMode ? (
                 <button
                   type="button"
                   onClick={() => {
@@ -802,21 +939,27 @@ export default function SetlistManager({
                   <Minimize2 className="h-3.5 w-3.5" />
                   <span>{t.btnExitStage}</span>
                 </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsSheetOpen(false);
+                    setAutoScroll(false);
+                  }}
+                  className="flex items-center gap-1 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 px-3 py-1.5 text-xs font-bold text-zinc-300"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  <span>{t.closeSheetBtn}</span>
+                </button>
               )}
             </div>
           </div>
 
           <div
             ref={lyricsContainerRef}
-            className="flex-1 overflow-y-auto whitespace-pre-wrap font-mono text-sm sm:text-lg leading-relaxed text-zinc-100 pr-2 max-h-[55vh]"
+            className="flex-1 overflow-y-auto whitespace-pre-wrap font-mono text-sm sm:text-lg leading-relaxed text-zinc-100 pr-2 max-h-[60vh] space-y-1"
           >
-            {activeSong.lyrics?.trim() ? (
-              activeSong.lyrics
-            ) : (
-              <p className="text-xs sm:text-sm text-zinc-500 italic">
-                {t.noLyricsMsg}
-              </p>
-            )}
+            {renderFormattedLyrics(activeSong.lyrics)}
           </div>
         </div>
       )}
