@@ -45,23 +45,11 @@ const SCROLL_SPEEDS = [
 const DEFAULT_SETLISTS: Setlist[] = [
   {
     id: "default-1",
-    name: "Scaletta Live Demo",
-    songs: [
-      {
-        id: "song-1",
-        title: "Brano Apertura (Demo)",
-        artist: "Band",
-        bpm: 124,
-        beatsPerMeasure: 4,
-        musicalKey: "Em",
-        instrumentNote: "Elettrica Standard / Crunch",
-        durationSec: 230,
-        lyricsAndNotes:
-          "[INTRO]\n8 battute solo batteria + basso\n\n[STROFA]\nPrima strofa di esempio per testare la lettura sul palco\n\n# ATTENZIONE: Stop secco prima del ritornello!",
-      },
-    ],
+    name: "Scaletta Principale",
+    songs: [],
   },
 ];
+
 export default function SetlistManager({
   activeSetlistId,
   onChangeSetlistId,
