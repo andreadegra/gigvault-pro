@@ -14,6 +14,8 @@ import {
   Guitar,
   Play,
   Pause,
+  Tag,
+  MessageSquareWarning,
 } from "lucide-react";
 import { Setlist, SongItem, loadStoreData, saveStoreData } from "@/lib/storage";
 
@@ -46,6 +48,7 @@ export default function LyricsManager({
   const [isScrolling, setIsScrolling] = useState<boolean>(false);
   const [scrollSpeed, setScrollSpeed] = useState<number>(2);
   const lyricsBoxRef = useRef<HTMLDivElement | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const scrollRemainderRef = useRef<number>(0);
 
   useEffect(() => {
@@ -117,6 +120,49 @@ export default function LyricsManager({
         : s
     );
     persistSetlists(updated);
+  };
+
+  const insertTagAtCursor = (tagText: string) => {
+    if (!activeSong) return;
+    const currentText = activeSong.lyricsAndNotes || "";
+    const ta = textareaRef.current;
+
+    if (!ta) {
+      const prefix = currentText && !currentText.endsWith("\n") ? "\n" : "";
+      handleUpdateSong({ lyricsAndNotes: currentText + prefix + tagText });
+      return;
+    }
+
+    const start = ta.selectionStart ?? currentText.length;
+    const end = ta.selectionEnd ?? currentText.length;
+    const needsLeadingNewline = start > 0 && currentText[start - 1] !== "\n";
+    const insertion = (needsLeadingNewline ? "\n" : "") + tagText;
+
+    const updatedText =
+      currentText.slice(0, start) + insertion + currentText.slice(end);
+    handleUpdateSong({ lyricsAndNotes: updatedText });
+
+    requestAnimationFrame(() => {
+      ta.focus();
+      const newCursor = start + insertion.length;
+      ta.setSelectionRange(newCursor, newCursor);
+    });
+  };
+
+  const handleAddCustomSection = () => {
+    const label = prompt("Nome sezione (es. INTRO, STROFA 2, ASSOLO):");
+    if (!label || !label.trim()) return;
+    insertTagAtCursor(`[${label.trim().toUpperCase()}]\n`);
+  };
+
+  const handleAddStageNote = () => {
+    const note = prompt("Nota per il palco (lascia vuoto per scrivere dopo #):");
+    if (note === null) return;
+    if (note.trim()) {
+      insertTagAtCursor(`# ${note.trim()}\n`);
+    } else {
+      insertTagAtCursor(`# `);
+    }
   };
 
   const goPrev = () => {
@@ -296,7 +342,6 @@ export default function LyricsManager({
           </div>
         </div>
       )}
-
       {mode === "read" ? (
         <div
           ref={lyricsBoxRef}
@@ -348,7 +393,7 @@ export default function LyricsManager({
           )}
         </div>
       ) : (
-        <div className="space-y-3 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4">
+        <div className="space-y-3 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 overflow-y-auto">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div>
               <label className="block text-xs text-zinc-400 mb-1">Tonalità</label>
@@ -386,12 +431,49 @@ export default function LyricsManager({
             </div>
           </div>
 
-          <div>
-            <label className="block text-xs text-zinc-400 mb-1">
-              Testo, Accordi e Note Palco (usa [Sezione] o # Nota per evidenziarli)
-            </label>
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="text-xs font-semibold text-zinc-300">
+                Testo, Accordi e Note Palco
+              </label>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={handleAddCustomSection}
+                  className="flex items-center gap-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 px-2.5 py-1 text-xs font-bold text-amber-300"
+                >
+                  <Tag className="h-3.5 w-3.5" /> + Aggiungi Sezione
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleAddStageNote}
+                  className="flex items-center gap-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 px-2.5 py-1 text-xs font-bold text-sky-300"
+                >
+                  <MessageSquareWarning className="h-3.5 w-3.5" /> + Aggiungi Nota
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {["INTRO", "STROFA", "RITORNELLO", "SPECIAL", "ASSOLO", "FINALE"].map(
+                (sec) => (
+                  <button
+                    key={sec}
+                    type="button"
+                    onClick={() => insertTagAtCursor(`[${sec}]\n`)}
+                    className="rounded-md bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 px-2 py-0.5 font-mono text-[11px] font-semibold text-zinc-300"
+                  >
+                    [{sec}]
+                  </button>
+                )
+              )}
+            </div>
+
             <textarea
-              rows={14}
+              ref={textareaRef}
+              rows={13}
               placeholder={"[INTRO - Am / G / F / E]\nScrivi qui testo e accordi...\n# Nota per il palco"}
               value={activeSong.lyricsAndNotes}
               onChange={(e) =>
