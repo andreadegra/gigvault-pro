@@ -3,7 +3,6 @@
 import React, { useState, useRef } from "react";
 import {
   ListMusic,
-  FileText,
   SlidersHorizontal,
   Calculator,
   ShieldCheck,
@@ -13,17 +12,15 @@ import {
 } from "lucide-react";
 import StageTools from "@/components/StageTools";
 import SetlistManager from "@/components/SetlistManager";
-import LyricsManager from "@/components/LyricsManager";
 import GigSplitCalculator from "@/components/GigSplitCalculator";
 import StagePlotBuilder from "@/components/StagePlotBuilder";
 import GearVault from "@/components/GearVault";
 import { exportFullBackup, importFullBackup } from "@/lib/storage";
 
-type TabId = "setlist" | "lyrics" | "stageplot" | "gigsplit" | "vault" | "tools";
+type TabId = "setlist" | "stageplot" | "gigsplit" | "vault" | "tools";
 
 export default function GigVaultApp() {
   const [activeTab, setActiveTab] = useState<TabId>("setlist");
-  const [selectedSongId, setSelectedSongId] = useState<string | null>(null);
   const [activeSetlistId, setActiveSetlistId] = useState<string>("default-1");
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -39,15 +36,8 @@ export default function GigVaultApp() {
     }
   };
 
-  const handleOpenLyrics = (songId: string, setlistId: string) => {
-    setSelectedSongId(songId);
-    setActiveSetlistId(setlistId);
-    setActiveTab("lyrics");
-  };
-
   const navItems: { id: TabId; label: string; shortLabel: string; icon: React.ElementType }[] = [
     { id: "setlist", label: "Setlist", shortLabel: "Setlist", icon: ListMusic },
-    { id: "lyrics", label: "Testi & Accordi", shortLabel: "Testi", icon: FileText },
     { id: "tools", label: "Click & Tuner", shortLabel: "Tools", icon: Gauge },
     { id: "stageplot", label: "Stage Plot", shortLabel: "Palco", icon: SlidersHorizontal },
     { id: "gigsplit", label: "Pro GigSplit", shortLabel: "Cachet", icon: Calculator },
@@ -152,14 +142,6 @@ export default function GigVaultApp() {
             <SetlistManager
               activeSetlistId={activeSetlistId}
               onChangeSetlistId={setActiveSetlistId}
-              onOpenSongLyrics={handleOpenLyrics}
-            />
-          )}
-          {activeTab === "lyrics" && (
-            <LyricsManager
-              initialSetlistId={activeSetlistId}
-              initialSongId={selectedSongId}
-              onBackToSetlist={() => setActiveTab("setlist")}
             />
           )}
           {activeTab === "tools" && <StageTools />}
@@ -170,7 +152,7 @@ export default function GigVaultApp() {
       </main>
 
       <nav className="no-print fixed bottom-0 inset-x-0 z-30 border-t border-zinc-800 bg-zinc-950/95 backdrop-blur md:hidden">
-        <div className="grid grid-cols-6">
+        <div className="grid grid-cols-5">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
