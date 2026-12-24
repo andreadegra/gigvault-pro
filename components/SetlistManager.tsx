@@ -572,7 +572,7 @@ useEffect(() => {
                   </>
                 ) : (
                   <>
-                    <Play className="h-3.5 w-3.5 fill-current" /> PLAY
+                    <Play className="h-3.5 w-3.5 fill-current" /> PLAY CLICK
                   </>
                 )}
               </button>
