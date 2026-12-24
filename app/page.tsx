@@ -13,6 +13,7 @@ import {
 import StageTools from "@/components/StageTools";
 import SetlistManager from "@/components/SetlistManager";
 import GigSplitCalculator from "@/components/GigSplitCalculator";
+import StagePlotBuilder from "@/components/StagePlotBuilder";
 import { exportFullBackup, importFullBackup } from "@/lib/storage";
 
 type TabId = "setlist" | "stageplot" | "gigsplit" | "vault" | "tools";
@@ -52,7 +53,7 @@ export default function GigVaultApp() {
       />
 
       {/* SIDEBAR TABLET / DESKTOP */}
-      <aside className="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 border-r border-zinc-800 bg-zinc-900/60 p-4">
+      <aside className="no-print hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 border-r border-zinc-800 bg-zinc-900/60 p-4">
         <div className="mb-8 px-2">
           <div className="flex items-center gap-2">
             <span className="h-3 w-3 rounded-full bg-amber-500 animate-pulse" />
@@ -106,9 +107,8 @@ export default function GigVaultApp() {
           </div>
         </div>
       </aside>
-
       {/* HEADER MOBILE */}
-      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-zinc-800 bg-zinc-950/90 px-4 py-3 backdrop-blur md:hidden">
+      <header className="no-print sticky top-0 z-30 flex items-center justify-between border-b border-zinc-800 bg-zinc-950/90 px-4 py-3 backdrop-blur md:hidden">
         <div className="flex items-center gap-2">
           <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
           <span className="text-lg font-bold tracking-tight text-white">
@@ -134,28 +134,23 @@ export default function GigVaultApp() {
       </header>
 
       {/* AREA CONTENUTO PRINCIPALE */}
-      <main className="flex-1 pb-24 md:pb-8 md:pl-64">
+      <main className="flex-1 pb-24 md:pb-8 md:pl-64 print:pl-0 print:pb-0">
         <div className="mx-auto max-w-6xl p-4 md:p-8">
           {activeTab === "setlist" && <SetlistManager />}
           {activeTab === "tools" && <StageTools />}
+          {activeTab === "stageplot" && <StagePlotBuilder />}
           {activeTab === "gigsplit" && <GigSplitCalculator />}
-          {activeTab === "stageplot" && (
-            <PlaceholderCard
-              title="4. Stage Plot & Input List Adattivo"
-              desc="Prossimo step: Setup Master della band con clonazione rapida per palchi piccoli o riduzione canali, più export PDF pulito per il fonico."
-            />
-          )}
           {activeTab === "vault" && (
             <PlaceholderCard
               title="5. Gear Vault (Registro Anti-Furto)"
-              desc="Archivio strumenti con foto fronte/retro, numeri di serie, valore assicurato e generazione PDF per denuncia o polizza."
+              desc="Ultimo modulo in arrivo: archivio strumenti con foto fronte/retro, numeri di serie, valore assicurato e generazione PDF per denuncia o polizza."
             />
           )}
         </div>
       </main>
 
       {/* BOTTOM NAVIGATION MOBILE */}
-      <nav className="fixed bottom-0 inset-x-0 z-30 border-t border-zinc-800 bg-zinc-950/95 backdrop-blur md:hidden">
+      <nav className="no-print fixed bottom-0 inset-x-0 z-30 border-t border-zinc-800 bg-zinc-950/95 backdrop-blur md:hidden">
         <div className="grid grid-cols-5">
           {navItems.map((item) => {
             const Icon = item.icon;
@@ -185,7 +180,7 @@ function PlaceholderCard({ title, desc }: { title: string; desc: string }) {
       <h2 className="text-xl md:text-2xl font-bold text-white mb-2">{title}</h2>
       <p className="text-zinc-400 text-sm md:text-base leading-relaxed">{desc}</p>
       <div className="mt-6 inline-flex items-center gap-2 rounded-lg bg-amber-500/10 border border-amber-500/20 px-3 py-1.5 text-xs font-medium text-amber-400">
-        In costruzione — Prossimo rilascio
+        Ultimo modulo — Prossimo rilascio
       </div>
     </div>
   );
