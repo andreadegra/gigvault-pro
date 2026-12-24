@@ -4,1137 +4,843 @@ import React, { useState, useEffect, useRef } from "react";
 import {
   Plus,
   Trash2,
-  Copy,
   Printer,
-  SlidersHorizontal,
-  Volume2,
+  Copy,
+  Drum,
+  Guitar,
+  Mic2,
+  Piano,
+  Speaker,
   Headphones,
   Zap,
-  User,
-  Mic,
-  ChevronDown,
-  ChevronUp,
-  Search,
-  Maximize2,
-  Minimize2,
-  MapPin,
+  Music,
+  LayoutGrid,
   ListOrdered,
+  SlidersHorizontal,
 } from "lucide-react";
 import { loadStoreData, saveStoreData } from "@/lib/storage";
 
-export type InstrumentIconType =
-  | "auto"
-  | "drums"
-  | "percussion"
-  | "bass"
-  | "electric"
-  | "acoustic"
-  | "keys"
-  | "vocals"
-  | "brass"
-  | "strings"
-  | "person";
+type ElementCategory = "instrument" | "wedge" | "iem" | "power";
 
-export interface StageNode {
+interface PlotElement {
   id: string;
+  category: ElementCategory;
+  iconType: string;
   label: string;
-  role: "musician" | "monitor" | "iem" | "power";
-  icon?: InstrumentIconType;
   x: number;
   y: number;
+  channelNumber?: number;
 }
 
-export interface InputChannel {
+interface InputRow {
   id: string;
-  channelNum: number;
-  source: string;
+  ch: number;
+  instrument: string;
   micOrDi: string;
+  stand: string;
   phantom48v: boolean;
+}
+
+interface AuxRow {
+  id: string;
+  aux: number;
+  musician: string;
+  type: "Wedge" | "IEM Stereo" | "IEM Mono";
   notes: string;
 }
 
-export interface MonitorSend {
-  id: string;
-  auxName: string;
-  targetNodeLabel: string;
-  channelVolumes?: Record<string, number>;
-  notes?: string;
-}
-
-export interface StageSetup {
+interface StagePlotConfig {
   id: string;
   name: string;
-  techContact: string;
-  stageNotes: string;
-  nodes: StageNode[];
-  channels: InputChannel[];
-  monitors: MonitorSend[];
-}
-const INSTRUMENT_CATEGORIES: {
-  key: Exclude<InstrumentIconType, "auto">;
-  label: string;
-  defaultName: string;
-}[] = [
-  { key: "drums", label: "Batteria", defaultName: "Batteria" },
-  { key: "percussion", label: "Percussioni", defaultName: "Percussioni" },
-  { key: "bass", label: "Basso", defaultName: "Basso" },
-  { key: "electric", label: "Chitarra Elettrica", defaultName: "Chitarra Elettrica" },
-  { key: "acoustic", label: "Chitarra Acustica", defaultName: "Chitarra Acustica" },
-  { key: "keys", label: "Tastiere / Piano", defaultName: "Tastiere" },
-  { key: "vocals", label: "Voce / Cori", defaultName: "Voce" },
-  { key: "brass", label: "Fiati / Sax / Tromba", defaultName: "Fiati" },
-  { key: "strings", label: "Violini / Archi", defaultName: "Violino" },
-  { key: "person", label: "Altro Musicista", defaultName: "Musicista" },
-];
-
-function resolveInstrumentType(node: StageNode): Exclude<InstrumentIconType, "auto"> {
-  if (node.icon && node.icon !== "auto") return node.icon;
-  const t = node.label.toLowerCase();
-  if (t.includes("perc") || t.includes("conga") || t.includes("bongo") || t.includes("cajon") || t.includes("timb")) return "percussion";
-  if (t.includes("batt") || t.includes("drum")) return "drums";
-  if (t.includes("bass")) return "bass";
-  if (t.includes("acust") || t.includes("class") || t.includes("nylon") || t.includes("acoustic")) return "acoustic";
-  if (t.includes("chit") || t.includes("elettr") || t.includes("guitar")) return "electric";
-  if (t.includes("tast") || t.includes("pian") || t.includes("synth") || t.includes("key") || t.includes("org")) return "keys";
-  if (t.includes("voc") || t.includes("vox") || t.includes("cor") || t.includes("cant") || t.includes("mic")) return "vocals";
-  if (t.includes("fiat") || t.includes("sax") || t.includes("tromb") || t.includes("clar") || t.includes("flaut") || t.includes("otton")) return "brass";
-  if (t.includes("viol") || t.includes("cello") || t.includes("arch") || t.includes("contrab")) return "strings";
-  return "person";
+  contact: string;
+  generalNotes: string;
+  elements: PlotElement[];
+  inputs: InputRow[];
+  auxes: AuxRow[];
 }
 
-function InstrumentGlyph({ type, className = "h-4 w-4" }: { type: Exclude<InstrumentIconType, "auto">; className?: string }) {
-  switch (type) {
-    case "drums":
-      return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className={className}>
-          <circle cx="12" cy="14" r="6" />
-          <path d="M3 7h6M15 7h6M6 7v5M18 7v5M9 20l-2 2M15 20l2 2" strokeLinecap="round" />
-        </svg>
-      );
-    case "percussion":
-      return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className={className}>
-          <path d="M5 6h5l-1 13H6L5 6zM14 8h5l-1 11h-3L14 8z" strokeLinejoin="round" />
-          <ellipse cx="7.5" cy="6" rx="2.5" ry="1.2" />
-          <ellipse cx="16.5" cy="8" rx="2.5" ry="1.2" />
-        </svg>
-      );
-    case "bass":
-      return (
-        <svg viewBox="0 0 24 24" fill="currentColor" className={className}>
-          <path d="M20.5 2.5l1 1-2.5 2.5-1-1 2.5-2.5z" />
-          <path d="M18.5 4.5L12 11" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
-          <path d="M12.5 10.5c-1.8-1-4-.5-5.5 1-2 2-2.5 5.2-.8 6.9 1.7 1.7 4.9 1.2 6.9-.8 1.5-1.5 2-3.7 1-5.5l-1.6-1.6z" />
-          <circle cx="9.2" cy="15.2" r="1.1" fill="white" fillOpacity="0.85" />
-        </svg>
-      );
-    case "electric":
-      return (
-        <svg viewBox="0 0 24 24" fill="currentColor" className={className}>
-          <path d="M19.5 3l1.5 1.5-2 2-1.5-1.5 2-2z" />
-          <path d="M18 5l-5.5 5.5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
-          <path d="M12.5 10.5l-1.8-1.2-2.2 2.2 1.1 1.6c-1.6.5-3.2 1.8-4 3.4-.8 1.6-.2 3.4 1.1 4.4 1.3 1 3.2.8 4.5-.5 1.3-1.3 1.9-2.9 2.1-4.5l1.6 1.1 2.2-2.2-1.2-1.8-3.4-2.5z" />
-        </svg>
-      );
-    case "acoustic":
-      return (
-        <svg viewBox="0 0 24 24" fill="currentColor" className={className}>
-          <path d="M18.5 3.5l2 2-1.8 1.8-2-2 1.8-1.8z" />
-          <path d="M17.2 5.2L12.5 10" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
-          <path d="M12.8 9.6c-1.3-.6-2.9-.3-3.9.7-.8.8-1.1 1.8-1 2.8-1.2.1-2.3.6-3.2 1.5-1.8 1.8-1.9 4.5-.2 6.2 1.7 1.7 4.4 1.6 6.2-.2.9-.9 1.4-2 1.5-3.2 1 .1 2-.2 2.8-1 1-1 1.3-2.6.7-3.9l-2.9-2.9z" />
-          <circle cx="9.6" cy="14.8" r="1.6" fill="#09090b" />
-        </svg>
-      );
-    case "keys":
-      return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
-          <rect x="2.5" y="5" width="19" height="14" rx="2" />
-          <path d="M7.2 5v14M12 5v14M16.8 5v14" />
-          <path d="M5.8 5v7.5h2.8V5M10.6 5v7.5h2.8V5M15.4 5v7.5h2.8V5" fill="currentColor" />
-        </svg>
-      );
-    case "vocals":
-      return <Mic className={className} />;
-    case "brass":
-      return (
-        <svg viewBox="0 0 24 24" fill="currentColor" className={className}>
-          <path d="M3 10.5h9l6.5-4.5v12L12 13.5H3v-3z" />
-          <path d="M2 9v6M8 13.5v3.5h4v-3.5" stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" />
-        </svg>
-      );
-    case "strings":
-      return (
-        <svg viewBox="0 0 24 24" fill="currentColor" className={className}>
-          <path d="M19 3l2 2-1.5 1.5-2-2L19 3z" />
-          <path d="M17.8 4.8L13 9.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-          <path d="M13 9.2c-1.4-.7-3-.3-4 .7-.7.7-1 1.6-.9 2.5-1 .1-2 .5-2.8 1.3-1.6 1.6-1.7 4.1-.2 5.6 1.5 1.5 4 1.4 5.6-.2.8-.8 1.2-1.8 1.3-2.8.9.1 1.8-.2 2.5-.9 1-1 1.4-2.6.7-4L13 9.2z" />
-          <path d="M4 20L20 4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-        </svg>
-      );
-    default:
-      return <User className={className} />;
-  }
-}
-
-function renderStageIcon(node: StageNode, className = "h-4 w-4") {
-  if (node.role === "monitor") return <Volume2 className={className} />;
-  if (node.role === "iem") return <Headphones className={className} />;
-  if (node.role === "power") return <Zap className={className} />;
-  return <InstrumentGlyph type={resolveInstrumentType(node)} className={className} />;
-}
-
-const DEFAULT_SETUPS: StageSetup[] = [
+const DEFAULT_PLOTS: StagePlotConfig[] = [
   {
-    id: "setup-master",
+    id: "plot-default-1",
     name: "Setup Palco Principale",
-    techContact: "",
-    stageNotes: "",
-    nodes: [
-      { id: "n1", label: "Batteria", role: "musician", icon: "drums", x: 50, y: 24 },
-      { id: "n2", label: "Basso", role: "musician", icon: "bass", x: 24, y: 38 },
-      { id: "n3", label: "Chitarra Elettrica", role: "musician", icon: "electric", x: 76, y: 38 },
-      { id: "n8", label: "Chitarra Acustica", role: "musician", icon: "acoustic", x: 68, y: 56 },
-      { id: "n4", label: "Voce Lead", role: "musician", icon: "vocals", x: 50, y: 68 },
-      { id: "n5", label: "Spia Front", role: "monitor", x: 50, y: 84 },
-      { id: "n7", label: "IEM Batteria", role: "iem", x: 65, y: 24 },
-      { id: "n6", label: "220V", role: "power", x: 18, y: 22 },
-    ],
-    channels: [],
-    monitors: [],
+    contact: "",
+    generalNotes: "",
+    elements: [],
+    inputs: [],
+    auxes: [],
   },
 ];
+
+const INSTRUMENT_OPTIONS = [
+  { value: "drum", label: "Batteria" },
+  { value: "bass", label: "Basso" },
+  { value: "guitar", label: "Chitarra" },
+  { value: "keys", label: "Tastiere / Synth" },
+  { value: "mic", label: "Voce / Fiati" },
+  { value: "other", label: "Altro Strumento" },
+];
+
 export default function StagePlotBuilder() {
-  const [setups, setSetups] = useState<StageSetup[]>(DEFAULT_SETUPS);
-  const [activeId, setActiveId] = useState<string>("setup-master");
-  const [loaded, setLoaded] = useState<boolean>(false);
-  const [activeTab, setActiveTab] = useState<"map" | "channels" | "aux">("map");
+  const [plots, setPlots] = useState<StagePlotConfig[]>(DEFAULT_PLOTS);
+  const [activePlotId, setActivePlotId] = useState<string>("plot-default-1");
+  const [isLoaded, setIsLoaded] = useState(false);
 
-  const [draggingNodeId, setDraggingNodeId] = useState<string | null>(null);
-  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
-  const [expandedStage, setExpandedStage] = useState<boolean>(false);
-
-  const [addingMusician, setAddingMusician] = useState<boolean>(false);
-  const [newCategory, setNewCategory] = useState<Exclude<InstrumentIconType, "auto">>("drums");
-  const [newLabel, setNewLabel] = useState<string>("");
-
-  const [openAuxIds, setOpenAuxIds] = useState<Record<string, boolean>>({});
-  const [auxSearch, setAuxSearch] = useState<Record<string, string>>({});
+  const [subTab, setSubTab] = useState<"map" | "inputs" | "aux">("map");
+  const [selectedElId, setSelectedElId] = useState<string | null>(null);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
-
   useEffect(() => {
-    loadStoreData<StageSetup[]>("stage_setups", DEFAULT_SETUPS).then((data) => {
+    loadStoreData<StagePlotConfig[]>("stageplot", DEFAULT_PLOTS).then((data) => {
       if (data && data.length > 0) {
-        setSetups(data);
-        setActiveId(data[0].id);
+        setPlots(data);
+        setActivePlotId(data[0].id);
       }
-      setLoaded(true);
+      setIsLoaded(true);
     });
   }, []);
 
-  const persistSetups = (updated: StageSetup[]) => {
-    setSetups(updated);
-    if (loaded) saveStoreData("stage_setups", updated);
-  };
+  useEffect(() => {
+    if (isLoaded) saveStoreData("stageplot", plots);
+  }, [plots, isLoaded]);
 
-  const activeSetup = setups.find((s) => s.id === activeId) || setups[0];
+  const activePlot = plots.find((p) => p.id === activePlotId) || plots[0];
 
-  const getNodeShortCode = (node: StageNode) => {
-    const sameRoleNodes = activeSetup.nodes.filter((n) => n.role === node.role);
-    const idx = sameRoleNodes.findIndex((n) => n.id === node.id) + 1;
-    if (node.role === "musician") return `${idx}`;
-    if (node.role === "monitor") return `S${idx}`;
-    if (node.role === "iem") return `I${idx}`;
-    return "";
-  };
-
-  const stageMonitorNodes = activeSetup.nodes.filter(
-    (n) => n.role === "monitor" || n.role === "iem"
-  );
-
-  const selectedNode = activeSetup.nodes.find((n) => n.id === selectedNodeId) || null;
-
-  const updateCurrent = (patch: Partial<StageSetup>) => {
-    const updated = setups.map((s) =>
-      s.id === activeSetup.id ? { ...s, ...patch } : s
+  const updateActivePlot = (updater: (plot: StagePlotConfig) => StagePlotConfig) => {
+    setPlots((prev) =>
+      prev.map((p) => (p.id === activePlot.id ? updater(p) : p))
     );
-    persistSetups(updated);
-  };
-
-  const updateNode = (id: string, patch: Partial<StageNode>) => {
-    updateCurrent({
-      nodes: activeSetup.nodes.map((n) => (n.id === id ? { ...n, ...patch } : n)),
-    });
-  };
-  const getNextFreeCoordinates = (existingNodes: StageNode[]) => {
-    const slots = [
-      { x: 35, y: 45 },
-      { x: 65, y: 45 },
-      { x: 50, y: 52 },
-      { x: 25, y: 58 },
-      { x: 75, y: 58 },
-      { x: 40, y: 34 },
-      { x: 60, y: 34 },
-      { x: 35, y: 72 },
-      { x: 65, y: 72 },
-      { x: 20, y: 45 },
-      { x: 80, y: 45 },
-      { x: 50, y: 38 },
-    ];
-
-    for (const slot of slots) {
-      const occupied = existingNodes.some(
-        (n) => Math.abs(n.x - slot.x) < 10 && Math.abs(n.y - slot.y) < 10
-      );
-      if (!occupied) return slot;
-    }
-
-    const idx = existingNodes.length;
-    return {
-      x: 20 + ((idx * 17) % 60),
-      y: 25 + ((idx * 13) % 55),
-    };
-  };
-
-  const handleCloneSetup = () => {
-    const newName = prompt(
-      "Nome del nuovo setup clonato (es. Club Piccolo 8 Canali):",
-      `${activeSetup.name} (Ridotto)`
-    );
-    if (!newName || !newName.trim()) return;
-    const cloned: StageSetup = {
-      ...JSON.parse(JSON.stringify(activeSetup)),
-      id: `setup-${Date.now()}`,
-      name: newName.trim(),
-    };
-    const updated = [...setups, cloned];
-    persistSetups(updated);
-    setActiveId(cloned.id);
-  };
-
-  const handleDeleteSetup = () => {
-    if (setups.length <= 1) return;
-    if (!confirm(`Eliminare il setup "${activeSetup.name}"?`)) return;
-    const updated = setups.filter((s) => s.id !== activeSetup.id);
-    persistSetups(updated);
-    setActiveId(updated[0].id);
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!draggingNodeId || !stageRef.current) return;
+    if (!draggingId || !stageRef.current) return;
     const rect = stageRef.current.getBoundingClientRect();
-    const x = Math.min(95, Math.max(5, ((e.clientX - rect.left) / rect.width) * 100));
-    const y = Math.min(93, Math.max(7, ((e.clientY - rect.top) / rect.height) * 100));
+    const rawX = ((e.clientX - rect.left) / rect.width) * 100;
+    const rawY = ((e.clientY - rect.top) / rect.height) * 100;
+    const x = Math.min(94, Math.max(6, Math.round(rawX)));
+    const y = Math.min(92, Math.max(8, Math.round(rawY)));
 
-    updateCurrent({
-      nodes: activeSetup.nodes.map((n) =>
-        n.id === draggingNodeId ? { ...n, x: Math.round(x), y: Math.round(y) } : n
+    updateActivePlot((plot) => ({
+      ...plot,
+      elements: plot.elements.map((el) =>
+        el.id === draggingId ? { ...el, x, y } : el
       ),
-    });
-  };
-  const confirmAddMusician = () => {
-    const catObj = INSTRUMENT_CATEGORIES.find((c) => c.key === newCategory);
-    const finalLabel = newLabel.trim() || catObj?.defaultName || "Strumento";
-    const pos = getNextFreeCoordinates(activeSetup.nodes);
-
-    const newNode: StageNode = {
-      id: `node-${Date.now()}`,
-      label: finalLabel,
-      role: "musician",
-      icon: newCategory,
-      x: pos.x,
-      y: pos.y,
-    };
-
-    updateCurrent({ nodes: [...activeSetup.nodes, newNode] });
-    setSelectedNodeId(newNode.id);
-    setNewLabel("");
-    setAddingMusician(false);
+    }));
   };
 
-  const addStageElement = (role: "monitor" | "iem" | "power") => {
-    const promptsByRole: Record<"monitor" | "iem" | "power", string> = {
-      monitor: "Nome spia da palco (es. Spia Front SX, Spia Fiati):",
-      iem: "Nome sistema In-Ear (es. IEM Batteria, IEM Cori):",
-      power: "",
+  const handleAddElement = (category: ElementCategory) => {
+    const defaultLabels: Record<ElementCategory, string> = {
+      instrument: "Strumento",
+      wedge: "Spia Monitor",
+      iem: "IEM",
+      power: "220V",
     };
-    const label = role === "power" ? "220V" : prompt(promptsByRole[role]);
+    const label = prompt(
+      `Etichetta per ${defaultLabels[category]}:`,
+      defaultLabels[category]
+    );
     if (!label || !label.trim()) return;
 
-    const pos = getNextFreeCoordinates(activeSetup.nodes);
-    const newNode: StageNode = {
-      id: `node-${Date.now()}`,
+    const existingNums = activePlot.elements
+      .map((e) => e.channelNumber || 0)
+      .filter((n) => n > 0);
+    const nextNum = existingNums.length > 0 ? Math.max(...existingNums) + 1 : 1;
+
+    const newEl: PlotElement = {
+      id: `el-${Date.now()}`,
+      category,
+      iconType: category === "instrument" ? "guitar" : category,
       label: label.trim(),
-      role,
-      x: pos.x,
-      y: pos.y,
+      x: 50,
+      y: 50,
+      channelNumber: category === "power" ? undefined : nextNum,
     };
-    updateCurrent({ nodes: [...activeSetup.nodes, newNode] });
-    setSelectedNodeId(newNode.id);
+
+    updateActivePlot((plot) => ({
+      ...plot,
+      elements: [...plot.elements, newEl],
+    }));
+    setSelectedElId(newEl.id);
   };
 
-  const removeNode = (id: string) => {
-    if (selectedNodeId === id) setSelectedNodeId(null);
-    updateCurrent({ nodes: activeSetup.nodes.filter((n) => n.id !== id) });
+  const handleDeleteElement = (id: string) => {
+    updateActivePlot((plot) => ({
+      ...plot,
+      elements: plot.elements.filter((e) => e.id !== id),
+    }));
+    if (selectedElId === id) setSelectedElId(null);
   };
 
-  const addChannel = () => {
-    const nextNum = activeSetup.channels.length + 1;
-    const newCh: InputChannel = {
-      id: `ch-${Date.now()}`,
-      channelNum: nextNum,
-      source: "",
-      micOrDi: "",
+  const handleAddInput = () => {
+    const nextCh =
+      activePlot.inputs.length > 0
+        ? Math.max(...activePlot.inputs.map((i) => i.ch)) + 1
+        : 1;
+    const newRow: InputRow = {
+      id: `in-${Date.now()}`,
+      ch: nextCh,
+      instrument: "",
+      micOrDi: "SM58 / DI",
+      stand: "Asta Giraffa",
       phantom48v: false,
+    };
+    updateActivePlot((plot) => ({ ...plot, inputs: [...plot.inputs, newRow] }));
+  };
+
+  const handleAddAux = () => {
+    const nextAux =
+      activePlot.auxes.length > 0
+        ? Math.max(...activePlot.auxes.map((a) => a.aux)) + 1
+        : 1;
+    const newRow: AuxRow = {
+      id: `aux-${Date.now()}`,
+      aux: nextAux,
+      musician: "",
+      type: "Wedge",
       notes: "",
     };
-    updateCurrent({ channels: [...activeSetup.channels, newCh] });
+    updateActivePlot((plot) => ({ ...plot, auxes: [...plot.auxes, newRow] }));
   };
 
-  const updateChannel = (id: string, patch: Partial<InputChannel>) => {
-    updateCurrent({
-      channels: activeSetup.channels.map((c) => (c.id === id ? { ...c, ...patch } : c)),
-    });
+  const renderElementIcon = (el: PlotElement) => {
+    if (el.category === "wedge") return <Speaker className="h-3.5 w-3.5" />;
+    if (el.category === "iem") return <Headphones className="h-3.5 w-3.5" />;
+    if (el.category === "power") return <Zap className="h-3.5 w-3.5" />;
+
+    switch (el.iconType) {
+      case "drum":
+        return <Drum className="h-3.5 w-3.5" />;
+      case "bass":
+      case "guitar":
+        return <Guitar className="h-3.5 w-3.5" />;
+      case "keys":
+        return <Piano className="h-3.5 w-3.5" />;
+      case "mic":
+        return <Mic2 className="h-3.5 w-3.5" />;
+      default:
+        return <Music className="h-3.5 w-3.5" />;
+    }
   };
 
-  const removeChannel = (id: string) => {
-    const filtered = activeSetup.channels
-      .filter((c) => c.id !== id)
-      .map((c, idx) => ({ ...c, channelNum: idx + 1 }));
-    updateCurrent({ channels: filtered });
+  const getBadgeStyle = (category: ElementCategory) => {
+    switch (category) {
+      case "instrument":
+        // Stile pillola come IEM ma in giallo tenue
+        return "border-amber-300/70 bg-amber-300/15 text-amber-200 shadow-amber-300/10";
+      case "wedge":
+        return "border-sky-400/70 bg-sky-500/15 text-sky-300";
+      case "iem":
+        return "border-violet-400/70 bg-violet-500/15 text-violet-300";
+      case "power":
+        return "border-emerald-400/70 bg-emerald-500/15 text-emerald-300";
+    }
   };
-   const addMonitor = () => {
-    const nextNum = activeSetup.monitors.length + 1;
-    const alreadyAssigned = new Set(activeSetup.monitors.map((m) => m.targetNodeLabel));
-    const nextUnassigned =
-      stageMonitorNodes.find((n) => !alreadyAssigned.has(n.label)) ||
-      stageMonitorNodes[0];
-
-    const newId = `mon-${Date.now()}`;
-    const newMon: MonitorSend = {
-      id: newId,
-      auxName: `AUX ${nextNum}`,
-      targetNodeLabel: nextUnassigned ? nextUnassigned.label : "",
-      channelVolumes: {},
-      notes: "",
-    };
-    updateCurrent({ monitors: [...activeSetup.monitors, newMon] });
-    setOpenAuxIds((prev) => ({ ...prev, [newId]: true }));
-  };
-
-  const updateMonitor = (id: string, patch: Partial<MonitorSend>) => {
-    updateCurrent({
-      monitors: activeSetup.monitors.map((m) => (m.id === id ? { ...m, ...patch } : m)),
-    });
-  };
-
-  const removeMonitor = (id: string) => {
-    const renumbered = activeSetup.monitors
-      .filter((m) => m.id !== id)
-      .map((m, idx) => ({ ...m, auxName: `AUX ${idx + 1}` }));
-    updateCurrent({ monitors: renumbered });
-  };
-
-  const setAuxChannelVolume = (auxId: string, channelId: string, volume: number) => {
-    const targetMon = activeSetup.monitors.find((m) => m.id === auxId);
-    if (!targetMon) return;
-    const updatedVols = { ...(targetMon.channelVolumes || {}), [channelId]: volume };
-    updateMonitor(auxId, { channelVolumes: updatedVols });
-  };
-
-  const toggleAuxOpen = (id: string) => {
-    setOpenAuxIds((prev) => ({ ...prev, [id]: !prev[id] }));
-  };
+  const selectedEl =
+    activePlot.elements.find((e) => e.id === selectedElId) || null;
 
   return (
     <div className="space-y-4 pb-24">
-      {/* BARRA CONTROLLI SETUP */}
-      <div className="no-print flex items-center gap-2 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-3">
-        <select
-          value={activeSetup.id}
-          onChange={(e) => setActiveId(e.target.value)}
-          className="min-w-0 flex-1 rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs sm:text-sm font-bold text-white"
-        >
-          {setups.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </select>
-
-        <button
-          onClick={handleCloneSetup}
-          className="shrink-0 flex items-center gap-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 px-3 py-2 text-xs font-semibold text-zinc-200 border border-zinc-700"
-        >
-          <Copy className="h-3.5 w-3.5 text-blue-400" /> Clona
-        </button>
-
-        {setups.length > 1 && (
-          <button
-            onClick={handleDeleteSetup}
-            className="shrink-0 p-2 rounded-xl bg-zinc-800 hover:bg-red-500/20 text-zinc-400 hover:text-red-400 border border-zinc-700"
+      {/* Barra Configurazioni Palco */}
+      <div className="no-print flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-3">
+        <div className="flex flex-wrap items-center gap-2 flex-1">
+          <select
+            value={activePlot.id}
+            onChange={(e) => {
+              setSelectedElId(null);
+              setActivePlotId(e.target.value);
+            }}
+            className="min-w-[200px] flex-1 sm:max-w-xs rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs sm:text-sm font-bold text-white"
           >
-            <Trash2 className="h-4 w-4" />
+            {plots.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+
+          <button
+            onClick={() => {
+              const name = prompt("Nome nuova configurazione palco:");
+              if (!name || !name.trim()) return;
+              const newPlot: StagePlotConfig = {
+                id: `plot-${Date.now()}`,
+                name: name.trim(),
+                contact: "",
+                generalNotes: "",
+                elements: [],
+                inputs: [],
+                auxes: [],
+              };
+              setPlots((prev) => [...prev, newPlot]);
+              setActivePlotId(newPlot.id);
+            }}
+            className="flex items-center gap-1 rounded-xl bg-zinc-800 hover:bg-zinc-700 px-3 py-2 text-xs font-semibold text-zinc-200 border border-zinc-700"
+          >
+            <Plus className="h-3.5 w-3.5 text-emerald-400" /> Nuovo
           </button>
-        )}
+
+          <button
+            onClick={() => {
+              const name = prompt(
+                "Nome copia configurazione:",
+                `${activePlot.name} (Copia)`
+              );
+              if (!name || !name.trim()) return;
+              const copy: StagePlotConfig = {
+                ...activePlot,
+                id: `plot-${Date.now()}`,
+                name: name.trim(),
+              };
+              setPlots((prev) => [...prev, copy]);
+              setActivePlotId(copy.id);
+            }}
+            className="flex items-center gap-1 rounded-xl bg-zinc-800 hover:bg-zinc-700 px-3 py-2 text-xs font-semibold text-zinc-200 border border-zinc-700"
+          >
+            <Copy className="h-3.5 w-3.5 text-emerald-400" /> Clona
+          </button>
+
+          {plots.length > 1 && (
+            <button
+              onClick={() => {
+                if (!confirm(`Eliminare "${activePlot.name}"?`)) return;
+                const rem = plots.filter((p) => p.id !== activePlot.id);
+                setPlots(rem);
+                setActivePlotId(rem[0].id);
+              }}
+              className="p-2 rounded-xl bg-zinc-800 hover:bg-red-500/20 text-zinc-400 hover:text-red-400 border border-zinc-700"
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+          )}
+        </div>
       </div>
-      {/* INTESTAZIONE SCHEDA TECNICA */}
-      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3">
+
+      {/* Dati Tecnici Generali */}
+      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-4 space-y-3">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div>
-            <label className="block text-[11px] text-zinc-400 mb-1">Nome Configurazione</label>
+            <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
+              Nome Configurazione
+            </label>
             <input
               type="text"
-              value={activeSetup.name}
-              onChange={(e) => updateCurrent({ name: e.target.value })}
+              value={activePlot.name}
+              onChange={(e) =>
+                updateActivePlot((p) => ({ ...p, name: e.target.value }))
+              }
               className="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm font-bold text-white"
             />
           </div>
           <div>
-            <label className="block text-[11px] text-zinc-400 mb-1">Contatto Referente Tecnico</label>
+            <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
+              Contatto Referente Tecnico
+            </label>
             <input
               type="text"
               placeholder="Nome e Telefono referente band"
-              value={activeSetup.techContact}
-              onChange={(e) => updateCurrent({ techContact: e.target.value })}
+              value={activePlot.contact}
+              onChange={(e) =>
+                updateActivePlot((p) => ({ ...p, contact: e.target.value }))
+              }
               className="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-white"
             />
           </div>
         </div>
+
         <div>
-          <label className="block text-[11px] text-zinc-400 mb-1">Note Generali Palco & Corrente</label>
+          <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
+            Note Generali Palco & Corrente
+          </label>
           <input
             type="text"
             placeholder="Es. Richieste prese 220V Schuko, pedana batteria..."
-            value={activeSetup.stageNotes}
-            onChange={(e) => updateCurrent({ stageNotes: e.target.value })}
-            className="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-zinc-200"
+            value={activePlot.generalNotes}
+            onChange={(e) =>
+              updateActivePlot((p) => ({ ...p, generalNotes: e.target.value }))
+            }
+            className="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-white"
           />
         </div>
       </div>
 
-      {/* BARRA DI NAVIGAZIONE A SCHEDE (MAPPA / INPUT LIST / AUX LIST) */}
-      <div className="no-print grid grid-cols-3 gap-1.5 rounded-2xl border border-zinc-800 bg-zinc-900/80 p-1.5">
+      {/* Selettore Schede: Mappa / Input / Aux */}
+      <div className="no-print grid grid-cols-3 gap-2">
         <button
-          onClick={() => setActiveTab("map")}
-          className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 px-2 text-xs font-bold transition ${
-            activeTab === "map"
-              ? "bg-white text-zinc-950 shadow"
-              : "text-zinc-400 hover:text-white hover:bg-zinc-800/70"
+          onClick={() => setSubTab("map")}
+          className={`flex items-center justify-center gap-1.5 rounded-full py-2.5 text-xs font-black transition ${
+            subTab === "map"
+              ? "bg-emerald-400 text-zinc-950 shadow"
+              : "bg-zinc-900 text-zinc-400 border border-zinc-800 hover:text-white"
           }`}
         >
-          <MapPin className="h-3.5 w-3.5 shrink-0" />
-          <span>Mappa ({activeSetup.nodes.length})</span>
+          <LayoutGrid className="h-3.5 w-3.5" />
+          <span>Mappa ({activePlot.elements.length})</span>
         </button>
 
         <button
-          onClick={() => setActiveTab("channels")}
-          className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 px-2 text-xs font-bold transition ${
-            activeTab === "channels"
-              ? "bg-white text-zinc-950 shadow"
-              : "text-zinc-400 hover:text-white hover:bg-zinc-800/70"
+          onClick={() => setSubTab("inputs")}
+          className={`flex items-center justify-center gap-1.5 rounded-full py-2.5 text-xs font-black transition ${
+            subTab === "inputs"
+              ? "bg-emerald-400 text-zinc-950 shadow"
+              : "bg-zinc-900 text-zinc-400 border border-zinc-800 hover:text-white"
           }`}
         >
-          <ListOrdered className="h-3.5 w-3.5 shrink-0" />
-          <span>Input ({activeSetup.channels.length})</span>
+          <ListOrdered className="h-3.5 w-3.5" />
+          <span>Input ({activePlot.inputs.length})</span>
         </button>
 
         <button
-          onClick={() => setActiveTab("aux")}
-          className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 px-2 text-xs font-bold transition ${
-            activeTab === "aux"
-              ? "bg-blue-600 text-white shadow"
-              : "text-zinc-400 hover:text-white hover:bg-zinc-800/70"
+          onClick={() => setSubTab("aux")}
+          className={`flex items-center justify-center gap-1.5 rounded-full py-2.5 text-xs font-black transition ${
+            subTab === "aux"
+              ? "bg-emerald-400 text-zinc-950 shadow"
+              : "bg-zinc-900 text-zinc-400 border border-zinc-800 hover:text-white"
           }`}
         >
-          <Volume2 className="h-3.5 w-3.5 shrink-0" />
-          <span>Aux ({activeSetup.monitors.length})</span>
+          <SlidersHorizontal className="h-3.5 w-3.5" />
+          <span>Aux ({activePlot.auxes.length})</span>
         </button>
       </div>
-      {/* SEZIONE 1: PIANTA DEL PALCO */}
-      <div
-        className={`rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3 ${
-          activeTab === "map" ? "block" : "hidden print:block"
-        }`}
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-sm font-bold text-white">
-            <SlidersHorizontal className="h-4 w-4 text-blue-400" />
-            Pianta Palco ({activeSetup.nodes.length})
+      {subTab === "map" && (
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-4 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-black text-white flex items-center gap-2">
+              <LayoutGrid className="h-4 w-4 text-emerald-400" />
+              <span>Pianta Palco ({activePlot.elements.length})</span>
+            </h3>
+
+            <div className="no-print flex flex-wrap items-center gap-1.5">
+              <button
+                onClick={() => handleAddElement("instrument")}
+                className="flex items-center gap-1 rounded-full bg-amber-300/20 hover:bg-amber-300/30 border border-amber-300/50 px-3 py-1.5 text-xs font-black text-amber-200 transition"
+              >
+                <Plus className="h-3.5 w-3.5" /> Strumento / Voce
+              </button>
+              <button
+                onClick={() => handleAddElement("wedge")}
+                className="flex items-center gap-1 rounded-full bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/40 px-3 py-1.5 text-xs font-bold text-sky-300 transition"
+              >
+                <Speaker className="h-3.5 w-3.5" /> + Spia
+              </button>
+              <button
+                onClick={() => handleAddElement("iem")}
+                className="flex items-center gap-1 rounded-full bg-violet-500/15 hover:bg-violet-500/25 border border-violet-400/40 px-3 py-1.5 text-xs font-bold text-violet-300 transition"
+              >
+                <Headphones className="h-3.5 w-3.5" /> + In-Ear
+              </button>
+              <button
+                onClick={() => handleAddElement("power")}
+                className="flex items-center gap-1 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 px-3 py-1.5 text-xs font-bold text-emerald-300 transition"
+              >
+                <Zap className="h-3.5 w-3.5" /> 220V
+              </button>
+            </div>
           </div>
 
-          <div className="no-print flex flex-wrap items-center gap-1.5">
-            <button
-              onClick={() => setAddingMusician(!addingMusician)}
-              className="flex items-center gap-1 rounded-lg bg-white hover:bg-zinc-200 px-2.5 py-1.5 text-xs font-bold text-zinc-950"
-            >
-              <Plus className="h-3.5 w-3.5" /> Strumento / Voce
-            </button>
-
-            <button
-              onClick={() => addStageElement("monitor")}
-              className="flex items-center gap-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 px-2.5 py-1.5 text-xs font-semibold text-sky-300"
-            >
-              <Volume2 className="h-3.5 w-3.5" /> + Spia
-            </button>
-
-            <button
-              onClick={() => addStageElement("iem")}
-              className="flex items-center gap-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/35 px-2.5 py-1.5 text-xs font-semibold text-indigo-300"
-            >
-              <Headphones className="h-3.5 w-3.5" /> + In-Ear
-            </button>
-
-            <button
-              onClick={() => addStageElement("power")}
-              className="flex items-center gap-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 px-2.5 py-1.5 text-xs font-semibold text-emerald-400 border border-zinc-700"
-            >
-              <Zap className="h-3.5 w-3.5" /> 220V
-            </button>
-
-            <button
-              onClick={() => setExpandedStage(!expandedStage)}
-              title="Allarga / Riduci area palco"
-              className="flex items-center gap-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 px-2 py-1.5 text-xs text-zinc-300 border border-zinc-700"
-            >
-              {expandedStage ? (
-                <Minimize2 className="h-3.5 w-3.5" />
-              ) : (
-                <Maximize2 className="h-3.5 w-3.5" />
-              )}
-            </button>
-          </div>
-        </div>
-
-        {addingMusician && (
-          <div className="no-print flex flex-wrap items-center gap-2 rounded-xl bg-zinc-950 border border-zinc-700 p-2.5 text-xs">
-            <select
-              value={newCategory}
-              onChange={(e) => {
-                const cat = e.target.value as Exclude<InstrumentIconType, "auto">;
-                setNewCategory(cat);
-              }}
-              className="rounded-lg bg-zinc-900 border border-zinc-700 px-2.5 py-1.5 font-bold text-white"
-            >
-              {INSTRUMENT_CATEGORIES.map((cat) => (
-                <option key={cat.key} value={cat.key}>
-                  {cat.label}
-                </option>
-              ))}
-            </select>
-
-            <input
-              type="text"
-              placeholder={`Etichetta (es. ${
-                INSTRUMENT_CATEGORIES.find((c) => c.key === newCategory)?.defaultName || "Voce"
-              }, Vox Drum...)`}
-              value={newLabel}
-              onChange={(e) => setNewLabel(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && confirmAddMusician()}
-              className="min-w-[160px] flex-1 rounded-lg bg-zinc-900 border border-zinc-700 px-2.5 py-1.5 text-white"
-            />
-
-            <button
-              onClick={confirmAddMusician}
-              className="rounded-lg bg-blue-600 hover:bg-blue-500 px-3 py-1.5 font-bold text-white"
-            >
-              Aggiungi al Palco
-            </button>
-
-            <button
-              onClick={() => setAddingMusician(false)}
-              className="rounded-lg bg-zinc-800 px-2.5 py-1.5 text-zinc-400 hover:text-white"
-            >
-              Annulla
-            </button>
-          </div>
-        )}
-        <div
-          ref={stageRef}
-          onPointerMove={handlePointerMove}
-          onPointerUp={() => setDraggingNodeId(null)}
-          onPointerLeave={() => setDraggingNodeId(null)}
-          style={{
-            backgroundImage: "radial-gradient(#27272a 1px, transparent 1px)",
-            backgroundSize: "18px 18px",
-          }}
-          className={`relative w-full rounded-xl border border-zinc-700 bg-zinc-950 overflow-hidden touch-none select-none transition-all ${
-            expandedStage ? "h-[480px] md:h-[600px]" : "h-72 md:h-96"
-          }`}
-        >
-          <span className="absolute top-2 left-3 text-[10px] font-bold uppercase tracking-widest text-zinc-600">
-            FONDO PALCO
-          </span>
-
-          {selectedNode && (
-            <span className="no-print absolute top-2 right-3 rounded-md bg-zinc-900/95 border border-zinc-700 px-2 py-0.5 text-[11px] font-bold text-white shadow">
-              {getNodeShortCode(selectedNode) && `[${getNodeShortCode(selectedNode)}] `}
-              {selectedNode.label}
+          {/* Area Griglia Palco */}
+          <div
+            ref={stageRef}
+            onPointerMove={handlePointerMove}
+            onPointerUp={() => setDraggingId(null)}
+            onPointerLeave={() => setDraggingId(null)}
+            style={{
+              backgroundImage:
+                "radial-gradient(rgba(255,255,255,0.09) 1px, transparent 1px)",
+              backgroundSize: "20px 20px",
+            }}
+            className="relative h-[380px] sm:h-[430px] w-full rounded-2xl border border-zinc-800 bg-zinc-950 overflow-hidden select-none touch-none"
+          >
+            <span className="absolute top-2.5 left-3 text-[10px] font-mono font-bold uppercase tracking-widest text-zinc-600">
+              FONDO PALCO
             </span>
+            <span className="absolute bottom-2 inset-x-0 text-center text-[10px] font-mono font-bold uppercase tracking-widest text-zinc-500">
+              ▼ FRONTE PALCO / PUBBLICO ▼
+            </span>
+
+            {activePlot.elements.length === 0 && (
+              <div className="absolute inset-0 flex items-center justify-center text-xs text-zinc-500 px-6 text-center">
+                Palco vuoto. Usa i pulsanti qui sopra per posizionare strumenti, spie, IEM e prese 220V.
+              </div>
+            )}
+
+            {activePlot.elements.map((el) => {
+              const isSelected = selectedElId === el.id;
+              return (
+                <div
+                  key={el.id}
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    setSelectedElId(el.id);
+                    setDraggingId(el.id);
+                  }}
+                  style={{ left: `${el.x}%`, top: `${el.y}%` }}
+                  className={`absolute -translate-x-1/2 -translate-y-1/2 cursor-grab active:cursor-grabbing flex items-center gap-1.5 rounded-full border-2 px-3 py-1.5 text-xs font-black shadow-lg backdrop-blur-sm transition-transform ${getBadgeStyle(
+                    el.category
+                  )} ${isSelected ? "ring-2 ring-white scale-105 z-20" : "z-10"}`}
+                >
+                  {renderElementIcon(el)}
+                  {el.channelNumber !== undefined && (
+                    <span className="font-mono">{el.channelNumber}</span>
+                  )}
+                  <span className="max-w-[95px] truncate hidden sm:inline">
+                    {el.label}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Barra Modifica Elemento Selezionato */}
+          {selectedEl && (
+            <div className="no-print flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-700 bg-zinc-950 p-3">
+              <div className="flex flex-wrap items-center gap-2 flex-1">
+                <input
+                  type="text"
+                  value={selectedEl.label}
+                  onChange={(e) =>
+                    updateActivePlot((plot) => ({
+                      ...plot,
+                      elements: plot.elements.map((el) =>
+                        el.id === selectedEl.id
+                          ? { ...el, label: e.target.value }
+                          : el
+                      ),
+                    }))
+                  }
+                  className="rounded-lg bg-zinc-900 border border-zinc-700 px-2.5 py-1.5 text-xs font-bold text-white"
+                />
+
+                {selectedEl.category === "instrument" && (
+                  <select
+                    value={selectedEl.iconType}
+                    onChange={(e) =>
+                      updateActivePlot((plot) => ({
+                        ...plot,
+                        elements: plot.elements.map((el) =>
+                          el.id === selectedEl.id
+                            ? { ...el, iconType: e.target.value }
+                            : el
+                        ),
+                      }))
+                    }
+                    className="rounded-lg bg-zinc-900 border border-zinc-700 px-2.5 py-1.5 text-xs text-zinc-200"
+                  >
+                    {INSTRUMENT_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                )}
+
+                {selectedEl.category !== "power" && (
+                  <input
+                    type="number"
+                    min={1}
+                    max={64}
+                    value={selectedEl.channelNumber || 1}
+                    onChange={(e) =>
+                      updateActivePlot((plot) => ({
+                        ...plot,
+                        elements: plot.elements.map((el) =>
+                          el.id === selectedEl.id
+                            ? { ...el, channelNumber: Number(e.target.value) }
+                            : el
+                        ),
+                      }))
+                    }
+                    className="w-16 rounded-lg bg-zinc-900 border border-zinc-700 px-2 py-1.5 font-mono text-xs text-white"
+                  />
+                )}
+              </div>
+
+              <button
+                onClick={() => handleDeleteElement(selectedEl.id)}
+                className="flex items-center gap-1 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 px-3 py-1.5 text-xs font-bold text-red-400"
+              >
+                <Trash2 className="h-3.5 w-3.5" /> Rimuovi
+              </button>
+            </div>
           )}
 
-          <span className="absolute bottom-2 inset-x-0 text-center text-[10px] font-bold uppercase tracking-widest text-zinc-500">
-            ▼ FRONTE PALCO / PUBBLICO ▼
-          </span>
-
-          {activeSetup.nodes.map((node) => {
-            const shortCode = getNodeShortCode(node);
-            const isSelected = selectedNodeId === node.id;
-            const styleByRole =
-              node.role === "musician"
-                ? "bg-zinc-100 text-zinc-950 border-white font-bold"
-                : node.role === "monitor"
-                ? "bg-sky-500/20 text-sky-300 border-sky-400/70 font-bold"
-                : node.role === "iem"
-                ? "bg-indigo-500/20 text-indigo-300 border-indigo-400/70 font-bold"
-                : "bg-emerald-500/20 text-emerald-300 border-emerald-400/70 font-bold";
-
-            return (
-              <div
-                key={node.id}
-                title={node.label}
-                onPointerDown={() => {
-                  setDraggingNodeId(node.id);
-                  setSelectedNodeId(node.id);
-                }}
-                style={{ left: `${node.x}%`, top: `${node.y}%` }}
-                className={`absolute -translate-x-1/2 -translate-y-1/2 flex items-center justify-center gap-1 rounded-full border-2 px-2.5 py-1.5 text-[11px] shadow-lg cursor-grab active:cursor-grabbing ${styleByRole} ${
-                  isSelected ? "ring-2 ring-blue-500 scale-110 z-10" : ""
-                }`}
-              >
-                {renderStageIcon(node, "h-4 w-4")}
-                {shortCode && <span className="font-mono text-[10px]">{shortCode}</span>}
-              </div>
-            );
-          })}
-        </div>
-
-        {selectedNode && selectedNode.role === "musician" && (
-          <div className="no-print flex flex-wrap items-center gap-2 rounded-xl bg-zinc-950 border border-zinc-800 p-2 text-[11px]">
-            <span className="text-zinc-400 font-semibold">Modifica selezionato:</span>
-            <select
-              value={resolveInstrumentType(selectedNode)}
-              onChange={(e) =>
-                updateNode(selectedNode.id, {
-                  icon: e.target.value as Exclude<InstrumentIconType, "auto">,
-                })
-              }
-              className="rounded-lg bg-zinc-900 border border-zinc-700 px-2 py-1 font-bold text-white"
-            >
-              {INSTRUMENT_CATEGORIES.map((cat) => (
-                <option key={cat.key} value={cat.key}>
-                  {cat.label}
-                </option>
-              ))}
-            </select>
-            <input
-              type="text"
-              value={selectedNode.label}
-              onChange={(e) => updateNode(selectedNode.id, { label: e.target.value })}
-              className="min-w-[140px] flex-1 rounded-lg bg-zinc-900 border border-zinc-700 px-2.5 py-1 font-semibold text-white"
-            />
-          </div>
-        )}
-        {activeSetup.nodes.length > 0 && (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-1.5 pt-1">
-            {activeSetup.nodes.map((node) => {
-              const shortCode = getNodeShortCode(node);
-              const isSelected = selectedNodeId === node.id;
-              const badgeColor =
-                node.role === "musician"
-                  ? "bg-zinc-100 text-zinc-950"
-                  : node.role === "monitor"
-                  ? "bg-sky-500/20 text-sky-300 border border-sky-500/40"
-                  : node.role === "iem"
-                  ? "bg-indigo-500/20 text-indigo-300 border border-indigo-500/40"
-                  : "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40";
-
-              return (
-                <div
-                  key={node.id}
-                  onClick={() => setSelectedNodeId(node.id)}
-                  className={`flex items-center justify-between gap-1.5 rounded-lg border px-2 py-1 text-[11px] cursor-pointer ${
-                    isSelected
-                      ? "bg-zinc-900 border-blue-500/60"
-                      : "bg-zinc-950 border-zinc-800"
+          {/* Legenda Sotto la Pianta */}
+          {activePlot.elements.length > 0 && (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+              {activePlot.elements.map((el) => (
+                <button
+                  key={el.id}
+                  type="button"
+                  onClick={() => setSelectedElId(el.id)}
+                  className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 text-left text-xs transition ${
+                    selectedElId === el.id
+                      ? "border-emerald-400 bg-zinc-800"
+                      : "border-zinc-800 bg-zinc-950/70 hover:border-zinc-700"
                   }`}
                 >
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <span
-                      className={`shrink-0 inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold ${badgeColor}`}
-                    >
-                      {renderStageIcon(node, "h-3.5 w-3.5")}
-                      {shortCode && <span>{shortCode}</span>}
-                    </span>
-                    <span className="truncate font-semibold text-zinc-200">
-                      {node.label}
-                    </span>
-                  </div>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      removeNode(node.id);
-                    }}
-                    className="no-print shrink-0 text-zinc-500 hover:text-red-400 px-1"
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-black ${getBadgeStyle(
+                      el.category
+                    )}`}
                   >
-                    ×
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-      {/* SEZIONE 2: CHANNEL INPUT LIST */}
-      <div
-        className={`rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3 ${
-          activeTab === "channels" ? "block" : "hidden print:block"
-        }`}
-      >
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-bold text-white">
-            Channel Input List ({activeSetup.channels.length} Canali)
-          </h3>
-          <button
-            onClick={addChannel}
-            className="no-print flex items-center gap-1 rounded-lg bg-white hover:bg-zinc-200 px-3 py-1.5 text-xs font-bold text-zinc-950"
-          >
-            <Plus className="h-3.5 w-3.5" /> Aggiungi Canale
-          </button>
+                    {renderElementIcon(el)}
+                    {el.channelNumber !== undefined && el.channelNumber}
+                  </span>
+                  <span className="truncate font-semibold text-zinc-200">
+                    {el.label}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
-
-        {activeSetup.channels.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-zinc-800 bg-zinc-950/60 p-5 text-center text-xs text-zinc-500">
-            Input List vuota. Aggiungi i canali qui e gestisci i volumi nella scheda Aux.
+      )}
+      {subTab === "inputs" && (
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-black text-white">
+              Input List ({activePlot.inputs.length} canali)
+            </h3>
+            <button
+              onClick={handleAddInput}
+              className="flex items-center gap-1 rounded-xl bg-emerald-400 hover:bg-emerald-300 px-3 py-1.5 text-xs font-black text-zinc-950"
+            >
+              <Plus className="h-3.5 w-3.5" /> Aggiungi Canale
+            </button>
           </div>
-        ) : (
-          <>
-            <div className="md:hidden space-y-2 no-print">
-              {activeSetup.channels.map((ch) => (
-                <div
-                  key={ch.id}
-                  className="rounded-xl bg-zinc-950 border border-zinc-800 p-2.5 space-y-2 text-xs"
-                >
-                  <div className="flex items-center gap-2">
-                    <span className="w-8 shrink-0 text-center rounded bg-zinc-800 py-1 font-mono font-bold text-zinc-200 border border-zinc-700">
-                      {ch.channelNum}
-                    </span>
-                    <input
-                      type="text"
-                      placeholder="Strumento (es. Cassa, Voce...)"
-                      value={ch.source}
-                      onChange={(e) => updateChannel(ch.id, { source: e.target.value })}
-                      className="min-w-0 flex-1 rounded-lg bg-zinc-900 border border-zinc-700 px-2.5 py-1.5 font-semibold text-white"
-                    />
-                    <label className="flex items-center gap-1 shrink-0 text-[11px] text-zinc-400">
-                      <input
-                        type="checkbox"
-                        checked={ch.phantom48v}
-                        onChange={(e) => updateChannel(ch.id, { phantom48v: e.target.checked })}
-                        className="h-4 w-4 accent-blue-500"
-                      />
-                      48V
-                    </label>
-                    <button
-                      onClick={() => removeChannel(ch.id)}
-                      className="p-1 text-zinc-500 hover:text-red-400"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
 
-                  <div className="grid grid-cols-2 gap-2 pl-10">
-                    <input
-                      type="text"
-                      placeholder="Mic / DI (es. SM57)"
-                      value={ch.micOrDi}
-                      onChange={(e) => updateChannel(ch.id, { micOrDi: e.target.value })}
-                      className="rounded-lg bg-zinc-900 border border-zinc-800 px-2.5 py-1 text-[11px] text-zinc-200"
-                    />
-                    <input
-                      type="text"
-                      placeholder="Note / Asta"
-                      value={ch.notes}
-                      onChange={(e) => updateChannel(ch.id, { notes: e.target.value })}
-                      className="rounded-lg bg-zinc-900 border border-zinc-800 px-2.5 py-1 text-[11px] text-zinc-300"
-                    />
+          {activePlot.inputs.length === 0 ? (
+            <p className="py-8 text-center text-xs text-zinc-500">
+              Nessun canale inserito nella Input List.
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {activePlot.inputs.map((row) => (
+                <div
+                  key={row.id}
+                  className="grid grid-cols-12 gap-2 items-center rounded-xl border border-zinc-800 bg-zinc-950 p-2.5"
+                >
+                  <input
+                    type="number"
+                    value={row.ch}
+                    onChange={(e) =>
+                      updateActivePlot((p) => ({
+                        ...p,
+                        inputs: p.inputs.map((r) =>
+                          r.id === row.id
+                            ? { ...r, ch: Number(e.target.value) }
+                            : r
+                        ),
+                      }))
+                    }
+                    className="col-span-2 sm:col-span-1 rounded-lg bg-zinc-900 border border-zinc-700 px-2 py-1.5 font-mono text-xs font-bold text-emerald-400 text-center"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Strumento / Voce"
+                    value={row.instrument}
+                    onChange={(e) =>
+                      updateActivePlot((p) => ({
+                        ...p,
+                        inputs: p.inputs.map((r) =>
+                          r.id === row.id
+                            ? { ...r, instrument: e.target.value }
+                            : r
+                        ),
+                      }))
+                    }
+                    className="col-span-10 sm:col-span-4 rounded-lg bg-zinc-900 border border-zinc-700 px-2.5 py-1.5 text-xs font-bold text-white"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Mic / DI"
+                    value={row.micOrDi}
+                    onChange={(e) =>
+                      updateActivePlot((p) => ({
+                        ...p,
+                        inputs: p.inputs.map((r) =>
+                          r.id === row.id
+                            ? { ...r, micOrDi: e.target.value }
+                            : r
+                        ),
+                      }))
+                    }
+                    className="col-span-5 sm:col-span-3 rounded-lg bg-zinc-900 border border-zinc-700 px-2.5 py-1.5 text-xs text-zinc-200"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Asta"
+                    value={row.stand}
+                    onChange={(e) =>
+                      updateActivePlot((p) => ({
+                        ...p,
+                        inputs: p.inputs.map((r) =>
+                          r.id === row.id ? { ...r, stand: e.target.value } : r
+                        ),
+                      }))
+                    }
+                    className="col-span-4 sm:col-span-2 rounded-lg bg-zinc-900 border border-zinc-700 px-2.5 py-1.5 text-xs text-zinc-200"
+                  />
+                  <div className="col-span-3 sm:col-span-2 flex items-center justify-end gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateActivePlot((p) => ({
+                          ...p,
+                          inputs: p.inputs.map((r) =>
+                            r.id === row.id
+                              ? { ...r, phantom48v: !r.phantom48v }
+                              : r
+                          ),
+                        }))
+                      }
+                      className={`rounded-lg px-2 py-1 font-mono text-[10px] font-black border ${
+                        row.phantom48v
+                          ? "bg-emerald-400 text-zinc-950 border-emerald-400"
+                          : "bg-zinc-900 text-zinc-500 border-zinc-700"
+                      }`}
+                    >
+                      48V
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateActivePlot((p) => ({
+                          ...p,
+                          inputs: p.inputs.filter((r) => r.id !== row.id),
+                        }))
+                      }
+                      className="p-1.5 text-zinc-500 hover:text-red-400"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
                   </div>
                 </div>
               ))}
             </div>
-            <div className="hidden md:block print:block overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-zinc-800 text-zinc-400">
-                    <th className="py-2 pr-2 w-12">CH</th>
-                    <th className="py-2 px-2">Strumento / Sorgente</th>
-                    <th className="py-2 px-2">Microfono / DI</th>
-                    <th className="py-2 px-2 text-center w-16">+48V</th>
-                    <th className="py-2 px-2">Note / Asta</th>
-                    <th className="py-2 pl-2 w-8 no-print"></th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-zinc-800/70">
-                  {activeSetup.channels.map((ch) => (
-                    <tr key={ch.id}>
-                      <td className="py-2 pr-2 font-mono font-bold text-zinc-300">
-                        {ch.channelNum}
-                      </td>
-                      <td className="py-1.5 px-1">
-                        <input
-                          type="text"
-                          placeholder="es. Cassa, Voce..."
-                          value={ch.source}
-                          onChange={(e) => updateChannel(ch.id, { source: e.target.value })}
-                          className="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-2.5 py-1.5 text-white"
-                        />
-                      </td>
-                      <td className="py-1.5 px-1">
-                        <input
-                          type="text"
-                          placeholder="es. SM57, DI..."
-                          value={ch.micOrDi}
-                          onChange={(e) => updateChannel(ch.id, { micOrDi: e.target.value })}
-                          className="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-2.5 py-1.5 text-zinc-200"
-                        />
-                      </td>
-                      <td className="py-1.5 px-1 text-center">
-                        <input
-                          type="checkbox"
-                          checked={ch.phantom48v}
-                          onChange={(e) => updateChannel(ch.id, { phantom48v: e.target.checked })}
-                          className="h-4 w-4 accent-blue-500"
-                        />
-                      </td>
-                      <td className="py-1.5 px-1">
-                        <input
-                          type="text"
-                          placeholder="Note..."
-                          value={ch.notes}
-                          onChange={(e) => updateChannel(ch.id, { notes: e.target.value })}
-                          className="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-2.5 py-1.5 text-zinc-300"
-                        />
-                      </td>
-                      <td className="py-1.5 pl-1 no-print">
-                        <button
-                          onClick={() => removeChannel(ch.id)}
-                          className="p-1 text-zinc-500 hover:text-red-400"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
-        )}
-      </div>
-      {/* SEZIONE 3: AUX LIST */}
-      <div
-        className={`rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3 ${
-          activeTab === "aux" ? "block" : "hidden print:block"
-        }`}
-      >
-        <div className="flex items-center justify-between">
-          <div>
-            <h3 className="text-sm font-bold text-white">
-              Aux List & Volumi Spie ({activeSetup.monitors.length})
-            </h3>
-            <p className="text-[11px] text-zinc-400">
-              Tocca una linea Aux per regolare i volumi (solo quelli &gt; 0% vanno nel PDF)
-            </p>
-          </div>
-          <button
-            onClick={addMonitor}
-            className="no-print flex items-center gap-1 rounded-lg bg-blue-600 hover:bg-blue-500 px-3 py-1.5 text-xs font-bold text-white"
-          >
-            <Plus className="h-3.5 w-3.5" /> Aggiungi AUX
-          </button>
+          )}
         </div>
+      )}
 
-        {activeSetup.monitors.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-zinc-800 bg-zinc-950/60 p-5 text-center text-xs text-zinc-500">
-            Nessuna linea Aux configurata. Tocca &quot;+ Aggiungi AUX&quot;.
+      {subTab === "aux" && (
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-black text-white">
+              Monitor & Aux Sends ({activePlot.auxes.length})
+            </h3>
+            <button
+              onClick={handleAddAux}
+              className="flex items-center gap-1 rounded-xl bg-emerald-400 hover:bg-emerald-300 px-3 py-1.5 text-xs font-black text-zinc-950"
+            >
+              <Plus className="h-3.5 w-3.5" /> Aggiungi Linea
+            </button>
           </div>
-        ) : (
-          <div className="space-y-2.5">
-            {activeSetup.monitors.map((mon) => {
-              const targetValue = mon.targetNodeLabel || "";
-              const existsOnStage = stageMonitorNodes.some(
-                (n) => n.label === targetValue
-              );
-              const namedChannels = activeSetup.channels.filter(
-                (c) => c.source.trim() !== ""
-              );
-              const vols = mon.channelVolumes || {};
-              const activeChannels = namedChannels.filter(
-                (ch) => (vols[ch.id] ?? 0) > 0
-              );
-              const isOpen = !!openAuxIds[mon.id];
-              const query = (auxSearch[mon.id] || "").toLowerCase().trim();
-              const filteredChannels = namedChannels.filter(
-                (ch) =>
-                  ch.source.toLowerCase().includes(query) ||
-                  String(ch.channelNum) === query
-              );
-              return (
+
+          {activePlot.auxes.length === 0 ? (
+            <p className="py-8 text-center text-xs text-zinc-500">
+              Nessuna linea monitor / IEM configurata.
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {activePlot.auxes.map((row) => (
                 <div
-                  key={mon.id}
-                  className="rounded-xl bg-zinc-950 border border-zinc-800 p-3 space-y-2.5 text-xs"
+                  key={row.id}
+                  className="grid grid-cols-12 gap-2 items-center rounded-xl border border-zinc-800 bg-zinc-950 p-2.5"
                 >
-                  <div className="flex items-center gap-2">
-                    <span className="shrink-0 rounded-lg bg-blue-500/15 border border-blue-500/40 px-2.5 py-1.5 font-mono font-bold text-blue-400">
-                      {mon.auxName}
-                    </span>
-
-                    <select
-                      value={targetValue}
-                      onChange={(e) =>
-                        updateMonitor(mon.id, { targetNodeLabel: e.target.value })
-                      }
-                      className="min-w-0 flex-1 rounded-lg bg-zinc-900 border border-zinc-700 px-2.5 py-1.5 font-bold text-white"
-                    >
-                      <option value="">-- Assegna Spia / IEM --</option>
-                      {!existsOnStage && targetValue && (
-                        <option value={targetValue}>{targetValue}</option>
-                      )}
-                      {stageMonitorNodes.map((n) => (
-                        <option key={n.id} value={n.label}>
-                          {n.label}
-                        </option>
-                      ))}
-                    </select>
-
-                    <button
-                      onClick={() => toggleAuxOpen(mon.id)}
-                      className="no-print shrink-0 flex items-center gap-1 rounded-lg bg-zinc-900 border border-zinc-700 px-2.5 py-1.5 text-[11px] font-semibold text-zinc-200 hover:border-blue-500/50"
-                    >
-                      <span>Volumi ({activeChannels.length})</span>
-                      {isOpen ? (
-                        <ChevronUp className="h-3.5 w-3.5" />
-                      ) : (
-                        <ChevronDown className="h-3.5 w-3.5" />
-                      )}
-                    </button>
-
-                    <button
-                      onClick={() => removeMonitor(mon.id)}
-                      className="no-print shrink-0 p-1.5 text-zinc-500 hover:text-red-400"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-
-                  {activeChannels.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5">
-                      {activeChannels.map((ch) => (
-                        <span
-                          key={ch.id}
-                          className="rounded-md bg-blue-500/10 border border-blue-500/30 px-2 py-0.5 text-[11px] font-medium text-blue-300"
-                        >
-                          {ch.source}: <strong>{vols[ch.id]}%</strong>
-                        </span>
-                      ))}
-                    </div>
-                  )}
-
-                  {isOpen && (
-                    <div className="no-print pt-2 border-t border-zinc-800/80 space-y-2.5">
-                      {namedChannels.length > 6 && (
-                        <div className="relative">
-                          <Search className="h-3.5 w-3.5 text-zinc-500 absolute left-2.5 top-2" />
-                          <input
-                            type="text"
-                            placeholder="Filtra tra i canali (es. Voce, Cassa, 12)..."
-                            value={auxSearch[mon.id] || ""}
-                            onChange={(e) =>
-                              setAuxSearch({ ...auxSearch, [mon.id]: e.target.value })
-                            }
-                            className="w-full rounded-lg bg-zinc-900 border border-zinc-800 pl-8 pr-3 py-1.5 text-xs text-white"
-                          />
-                        </div>
-                      )}
-
-                      {filteredChannels.length === 0 ? (
-                        <p className="text-[11px] text-zinc-500 italic">
-                          Nessuno strumento trovato. Inserisci prima i canali nella scheda Input.
-                        </p>
-                      ) : (
-                        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 max-h-64 overflow-y-auto pr-1">
-                          {filteredChannels.map((ch) => {
-                            const val = vols[ch.id] ?? 0;
-                            const isActive = val > 0;
-                            return (
-                              <div
-                                key={ch.id}
-                                className={`rounded-lg border px-2.5 py-1.5 ${
-                                  isActive
-                                    ? "bg-zinc-900 border-blue-500/40"
-                                    : "bg-zinc-900/40 border-zinc-800/80 opacity-75"
-                                }`}
-                              >
-                                <div className="flex items-center justify-between gap-1 text-[11px] mb-1">
-                                  <span className="truncate font-semibold text-zinc-200">
-                                    <span className="text-zinc-500 font-mono mr-1">
-                                      {ch.channelNum}.
-                                    </span>
-                                    {ch.source}
-                                  </span>
-                                  <span
-                                    className={`shrink-0 font-mono text-[10px] font-bold ${
-                                      isActive ? "text-blue-400" : "text-zinc-600"
-                                    }`}
-                                  >
-                                    {val === 0 ? "OFF" : `${val}%`}
-                                  </span>
-                                </div>
-
-                                <input
-                                  type="range"
-                                  min={0}
-                                  max={100}
-                                  step={5}
-                                  value={val}
-                                  onChange={(e) =>
-                                    setAuxChannelVolume(
-                                      mon.id,
-                                      ch.id,
-                                      Number(e.target.value)
-                                    )
-                                  }
-                                  className="block w-full accent-blue-500 cursor-pointer h-1.5 bg-zinc-800 rounded-lg"
-                                />
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  )}
-
+                  <input
+                    type="number"
+                    value={row.aux}
+                    onChange={(e) =>
+                      updateActivePlot((p) => ({
+                        ...p,
+                        auxes: p.auxes.map((r) =>
+                          r.id === row.id
+                            ? { ...r, aux: Number(e.target.value) }
+                            : r
+                        ),
+                      }))
+                    }
+                    className="col-span-2 sm:col-span-1 rounded-lg bg-zinc-900 border border-zinc-700 px-2 py-1.5 font-mono text-xs font-bold text-emerald-400 text-center"
+                  />
                   <input
                     type="text"
-                    placeholder="Note linea (es. Click, Riverbero voce...)"
-                    value={mon.notes || ""}
-                    onChange={(e) => updateMonitor(mon.id, { notes: e.target.value })}
-                    className="w-full rounded-lg bg-zinc-900/70 border border-zinc-800 px-2.5 py-1.5 text-[11px] text-zinc-300"
+                    placeholder="Musicista / Postazione"
+                    value={row.musician}
+                    onChange={(e) =>
+                      updateActivePlot((p) => ({
+                        ...p,
+                        auxes: p.auxes.map((r) =>
+                          r.id === row.id
+                            ? { ...r, musician: e.target.value }
+                            : r
+                        ),
+                      }))
+                    }
+                    className="col-span-10 sm:col-span-4 rounded-lg bg-zinc-900 border border-zinc-700 px-2.5 py-1.5 text-xs font-bold text-white"
                   />
+                  <select
+                    value={row.type}
+                    onChange={(e) =>
+                      updateActivePlot((p) => ({
+                        ...p,
+                        auxes: p.auxes.map((r) =>
+                          r.id === row.id
+                            ? {
+                                ...r,
+                                type: e.target.value as AuxRow["type"],
+                              }
+                            : r
+                        ),
+                      }))
+                    }
+                    className="col-span-5 sm:col-span-3 rounded-lg bg-zinc-900 border border-zinc-700 px-2.5 py-1.5 text-xs text-zinc-200"
+                  >
+                    <option value="Wedge">Spia a terra (Wedge)</option>
+                    <option value="IEM Stereo">IEM Stereo</option>
+                    <option value="IEM Mono">IEM Mono</option>
+                  </select>
+                  <input
+                    type="text"
+                    placeholder="Richieste mix..."
+                    value={row.notes}
+                    onChange={(e) =>
+                      updateActivePlot((p) => ({
+                        ...p,
+                        auxes: p.auxes.map((r) =>
+                          r.id === row.id ? { ...r, notes: e.target.value } : r
+                        ),
+                      }))
+                    }
+                    className="col-span-5 sm:col-span-3 rounded-lg bg-zinc-900 border border-zinc-700 px-2.5 py-1.5 text-xs text-zinc-200"
+                  />
+                  <div className="col-span-2 sm:col-span-1 flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateActivePlot((p) => ({
+                          ...p,
+                          auxes: p.auxes.filter((r) => r.id !== row.id),
+                        }))
+                      }
+                      className="p-1.5 text-zinc-500 hover:text-red-400"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
-      {/* PULSANTE FLOTTANTE PDF FONICO */}
+      {/* Bottone PDF FONICO in giallo tenue */}
       <button
         onClick={() => window.print()}
-        className="no-print fixed bottom-20 right-4 md:bottom-6 md:right-6 z-40 flex items-center gap-2 rounded-full bg-white hover:bg-zinc-100 active:scale-95 px-4 py-3 text-xs font-extrabold text-zinc-950 shadow-xl shadow-black/70 border border-zinc-300 transition"
+        className="no-print fixed bottom-20 right-4 md:bottom-6 md:right-6 z-40 flex items-center gap-2 rounded-full bg-amber-200 hover:bg-amber-100 active:scale-95 px-4 py-3 text-xs font-extrabold text-zinc-950 shadow-xl shadow-black/70 border border-amber-300/80"
       >
-        <Printer className="h-4 w-4 text-blue-600" />
+        <Printer className="h-4 w-4" />
         <span>PDF FONICO</span>
       </button>
     </div>
   );
 }
+
