@@ -142,6 +142,11 @@ export default function Home() {
       return;
     }
 
+    await clearAllStoreData();
+    window.location.href = window.location.pathname;
+  };
+
+
     try {
       localStorage.clear();
       sessionStorage.clear();
