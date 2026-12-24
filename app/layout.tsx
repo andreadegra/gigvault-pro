@@ -1,15 +1,10 @@
-import type { Metadata, Viewport } from "next";
+import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "GigVault PRO — Valigetta Digitale per il Live",
-  description: "Setlist, Metronomo Pro, Accordatore, Stage Plot, Cachet e Gear Vault.",
-};
-
-export const viewport: Viewport = {
-  themeColor: "#09090b",
-  width: "device-width",
-  initialScale: 1,
+  title: "LiveCue PRO — Live Band & Stage Management Suite",
+  description:
+    "Setlists with built-in click and lyrics, sound engineer stage plots, tuner, gig payout splitter, and gear vault.",
 };
 
 export default function RootLayout({
@@ -19,7 +14,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="it" className="dark">
-      <body className="bg-zinc-950 text-zinc-100 antialiased selection:bg-amber-500 selection:text-zinc-950">
+      <body className="bg-zinc-950 text-zinc-100 antialiased selection:bg-emerald-400 selection:text-zinc-950">
         {children}
       </body>
     </html>
