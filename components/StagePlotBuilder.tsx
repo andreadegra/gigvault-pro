@@ -11,6 +11,11 @@ import {
   Headphones,
   Zap,
   User,
+  Drum,
+  Guitar,
+  Mic,
+  Piano,
+  Music,
   ChevronDown,
   ChevronUp,
   Search,
@@ -52,6 +57,30 @@ export interface StageSetup {
   nodes: StageNode[];
   channels: InputChannel[];
   monitors: MonitorSend[];
+}
+
+function renderStageIcon(node: StageNode, className = "h-3.5 w-3.5") {
+  if (node.role === "monitor") return <Volume2 className={className} />;
+  if (node.role === "iem") return <Headphones className={className} />;
+  if (node.role === "power") return <Zap className={className} />;
+
+  const text = node.label.toLowerCase();
+  if (text.includes("batt") || text.includes("drum") || text.includes("perc")) {
+    return <Drum className={className} />;
+  }
+  if (text.includes("chit") || text.includes("bass") || text.includes("guitar")) {
+    return <Guitar className={className} />;
+  }
+  if (text.includes("voc") || text.includes("cor") || text.includes("cant") || text.includes("mic")) {
+    return <Mic className={className} />;
+  }
+  if (text.includes("tast") || text.includes("pian") || text.includes("synth") || text.includes("key")) {
+    return <Piano className={className} />;
+  }
+  if (text.includes("fiat") || text.includes("sax") || text.includes("tromb") || text.includes("viol")) {
+    return <Music className={className} />;
+  }
+  return <User className={className} />;
 }
 
 const DEFAULT_SETUPS: StageSetup[] = [
@@ -159,10 +188,9 @@ export default function StagePlotBuilder() {
       ),
     });
   };
-
   const addStageElement = (role: "musician" | "monitor" | "iem" | "power") => {
     const promptsByRole: Record<StageNode["role"], string> = {
-      musician: "Nome musicista / strumento sul palco (es. Tastiere, Fiati):",
+      musician: "Strumento / Musicista (es. Batteria, Chitarra, Tastiere, Voce):",
       monitor: "Nome spia da palco (es. Spia Front SX, Spia Fiati):",
       iem: "Nome sistema In-Ear (es. IEM Batteria, IEM Cori):",
       power: "",
@@ -331,7 +359,7 @@ export default function StagePlotBuilder() {
         </div>
       </div>
 
-      {/* PIANTA DEL PALCO SOLO SIMBOLI + LEGENDA NUMERATA */}
+      {/* PIANTA DEL PALCO CON ICONE STRUMENTI + LEGENDA */}
       <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-sm font-bold text-white">
@@ -344,7 +372,7 @@ export default function StagePlotBuilder() {
               onClick={() => addStageElement("musician")}
               className="flex items-center gap-1 rounded-lg bg-amber-500 hover:bg-amber-600 px-2.5 py-1.5 text-xs font-bold text-zinc-950"
             >
-              <Plus className="h-3.5 w-3.5" /> Musicista
+              <Plus className="h-3.5 w-3.5" /> Strumento
             </button>
 
             <button
@@ -381,7 +409,7 @@ export default function StagePlotBuilder() {
             </button>
           </div>
         </div>
-        {/* AREA PALCO CON SIMBOLI COMPATTI */}
+        {/* AREA PALCO CON ICONE STRUMENTI */}
         <div
           ref={stageRef}
           onPointerMove={handlePointerMove}
@@ -427,14 +455,11 @@ export default function StagePlotBuilder() {
                   setSelectedNodeId(node.id);
                 }}
                 style={{ left: `${node.x}%`, top: `${node.y}%` }}
-                className={`absolute -translate-x-1/2 -translate-y-1/2 flex items-center justify-center gap-0.5 rounded-full border px-2 py-1 text-[11px] shadow-lg cursor-grab active:cursor-grabbing ${styleByRole} ${
+                className={`absolute -translate-x-1/2 -translate-y-1/2 flex items-center justify-center gap-1 rounded-full border px-2.5 py-1.5 text-[11px] shadow-lg cursor-grab active:cursor-grabbing ${styleByRole} ${
                   isSelected ? "ring-2 ring-white scale-110 z-10" : ""
                 }`}
               >
-                {node.role === "musician" && <User className="h-3.5 w-3.5" />}
-                {node.role === "monitor" && <Volume2 className="h-3.5 w-3.5" />}
-                {node.role === "iem" && <Headphones className="h-3.5 w-3.5" />}
-                {node.role === "power" && <Zap className="h-3.5 w-3.5" />}
+                {renderStageIcon(node, "h-3.5 w-3.5")}
                 {shortCode && <span className="font-mono text-[10px]">{shortCode}</span>}
               </div>
             );
@@ -468,9 +493,10 @@ export default function StagePlotBuilder() {
                 >
                   <div className="flex items-center gap-1.5 min-w-0">
                     <span
-                      className={`shrink-0 inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold ${badgeColor}`}
+                      className={`shrink-0 inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold ${badgeColor}`}
                     >
-                      {node.role === "power" ? <Zap className="h-3 w-3" /> : shortCode}
+                      {renderStageIcon(node, "h-3 w-3")}
+                      {shortCode && <span>{shortCode}</span>}
                     </span>
                     <span className="truncate font-semibold text-zinc-200">
                       {node.label}
@@ -565,6 +591,7 @@ export default function StagePlotBuilder() {
                 </div>
               ))}
             </div>
+
             {/* VISTA DESKTOP & STAMPA PDF */}
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left text-xs">
