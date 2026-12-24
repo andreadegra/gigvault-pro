@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState, useRef } from "react";
-import { loadStoreData, saveStoreData, clearAllStoreData } from "@/lib/storage";
 import {
   ListMusic,
   Timer,
@@ -18,7 +17,7 @@ import StageTools from "@/components/StageTools";
 import StagePlotBuilder from "@/components/StagePlotBuilder";
 import GigSplitCalculator from "@/components/GigSplitCalculator";
 import GearVault from "@/components/GearVault";
-import { loadStoreData, saveStoreData } from "@/lib/storage";
+import { loadStoreData, saveStoreData, clearAllStoreData } from "@/lib/storage";
 
 type TabId = "setlist" | "tools" | "stageplot" | "gigsplit" | "vault";
 
@@ -145,36 +144,6 @@ export default function Home() {
     await clearAllStoreData();
     window.location.href = window.location.pathname;
   };
-
-
-    try {
-      localStorage.clear();
-      sessionStorage.clear();
-
-      for (const key of ALL_STORE_KEYS) {
-        await saveStoreData(key, null);
-      }
-
-      const knownDbs = ["keyval-store", "gigvault-db", "GigVaultDB", "localforage"];
-      if ("databases" in indexedDB) {
-        const dbs = await indexedDB.databases();
-        for (const db of dbs) {
-          if (db.name && !knownDbs.includes(db.name)) {
-            knownDbs.push(db.name);
-          }
-        }
-      }
-      for (const dbName of knownDbs) {
-        indexedDB.deleteDatabase(dbName);
-      }
-    } catch (err) {
-      console.error("Errore durante il reset:", err);
-    }
-
-    setTimeout(() => {
-      window.location.href = window.location.pathname;
-    }, 300);
-  };
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col">
       <input
@@ -291,6 +260,7 @@ export default function Home() {
           </button>
         </div>
       </header>
+
       <main className="flex-1 pb-24 md:pb-8 md:pl-64 print:pl-0 print:pb-0">
         <div className="mx-auto max-w-6xl p-4 md:p-8">
           {activeTab === "setlist" && (
