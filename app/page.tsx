@@ -20,13 +20,7 @@ import StagePlotBuilder from "@/components/StagePlotBuilder";
 import GigSplitCalculator from "@/components/GigSplitCalculator";
 import GearVault from "@/components/GearVault";
 import StageTools from "@/components/StageTools";
-import {
-  exportFullBackup,
-  importFullBackup,
-  resetAllAppData,
-  loadStoreData,
-  saveStoreData,
-} from "@/lib/storage";
+import { loadStoreData, saveStoreData } from "@/lib/storage";
 
 type TabType = "home" | "setlist" | "utility" | "stageplot" | "split" | "gear";
 type LangType = "it" | "en";
@@ -126,11 +120,42 @@ export default function GigVaultApp() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  const exportFullBackup = async () => {
+    const keys = ["setlists", "stageplot", "gigsplit", "gear", "activeTab"];
+    const payload: Record<string, unknown> = {
+      app: "GigVault PRO",
+      exportedAt: new Date().toISOString(),
+      data: {},
+    };
+    for (const k of keys) {
+      (payload.data as Record<string, unknown>)[k] = await loadStoreData(k, null);
+    }
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `GigVault-Backup-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
   const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
-      await importFullBackup(file);
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const dataObj = parsed?.data ?? parsed;
+      if (!dataObj || typeof dataObj !== "object") throw new Error("Invalid file");
+      for (const [k, v] of Object.entries(dataObj)) {
+        if (v !== null && v !== undefined) {
+          await saveStoreData(k, v);
+        }
+      }
       alert(t.alertImportOk);
       window.location.reload();
     } catch (err) {
@@ -142,7 +167,19 @@ export default function GigVaultApp() {
   const handleReset = async () => {
     const check = prompt(t.promptReset);
     if (check !== t.resetKeyword) return;
-    await resetAllAppData();
+    try {
+      localStorage.clear();
+      if ("indexedDB" in window) {
+        const dbs = await window.indexedDB.databases?.();
+        if (dbs) {
+          for (const db of dbs) {
+            if (db.name) window.indexedDB.deleteDatabase(db.name);
+          }
+        }
+      }
+    } catch {
+      // Ignora eventuali blocchi browser
+    }
     window.location.reload();
   };
 
@@ -192,6 +229,7 @@ export default function GigVaultApp() {
       icon: <Package className="h-4 w-4 text-emerald-400" />,
     },
   ];
+
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col">
       {/* Header superiore compatto */}
