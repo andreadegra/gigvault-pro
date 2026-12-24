@@ -320,19 +320,7 @@ export default function SetlistManager({
     return raw.replace(chordRegex, "[$1]");
   };
 
-    const handleSearchChordsOnline = () => {
-    if (!formTitle.trim()) {
-      alert(t.alertEmptyTitle);
-      return;
-    }
-    const query = encodeURIComponent(
-      `${formTitle.trim()} ${formArtist.trim()} testo accordi chords`
-    );
-    const searchUrl = "https://google.com" + query;
-    window.open(searchUrl, "_blank", "noopener,noreferrer");
-  };
-
-
+    
   const handlePasteAndFormat = async () => {
     try {
       const clipText = await navigator.clipboard.readText();
@@ -623,14 +611,28 @@ export default function SetlistManager({
             <span className="text-xs text-zinc-500">s</span>
           </div>
 
-          <button
-            type="button"
-            onClick={handleSearchChordsOnline}
+                   <a
+            href={
+              formTitle.trim()
+                ? `https://google.com{new URLSearchParams({
+                    q: `${formTitle.trim()} ${formArtist.trim()} testo accordi chords`,
+                  }).toString()}`
+                : "#"
+            }
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => {
+              if (!formTitle.trim()) {
+                e.preventDefault();
+                alert(t.alertEmptyTitle);
+              }
+            }}
             className="flex items-center gap-1.5 rounded-xl bg-amber-300/15 hover:bg-amber-300/25 border border-amber-300/40 px-3 py-2 text-xs font-bold text-amber-200"
           >
             <Search className="h-3.5 w-3.5" />
             <span>{t.btnSearchOnline}</span>
-          </button>
+          </a>
+
 
           <button
             type="button"
