@@ -69,6 +69,23 @@ export interface StageSetup {
   monitors: MonitorSend[];
 }
 
+const INSTRUMENT_CATEGORIES: {
+  key: Exclude<InstrumentIconType, "auto">;
+  label: string;
+  defaultName: string;
+}[] = [
+  { key: "drums", label: "Batteria", defaultName: "Batteria" },
+  { key: "percussion", label: "Percussioni", defaultName: "Percussioni" },
+  { key: "bass", label: "Basso", defaultName: "Basso" },
+  { key: "electric", label: "Chitarra Elettrica", defaultName: "Chitarra Elettrica" },
+  { key: "acoustic", label: "Chitarra Acustica", defaultName: "Chitarra Acustica" },
+  { key: "keys", label: "Tastiere / Piano", defaultName: "Tastiere" },
+  { key: "vocals", label: "Voce / Cori", defaultName: "Voce" },
+  { key: "brass", label: "Fiati / Sax / Tromba", defaultName: "Fiati" },
+  { key: "strings", label: "Violini / Archi", defaultName: "Violino" },
+  { key: "person", label: "Altro Musicista", defaultName: "Musicista" },
+];
+
 function resolveInstrumentType(node: StageNode): Exclude<InstrumentIconType, "auto"> {
   if (node.icon && node.icon !== "auto") return node.icon;
   const t = node.label.toLowerCase();
@@ -78,11 +95,12 @@ function resolveInstrumentType(node: StageNode): Exclude<InstrumentIconType, "au
   if (t.includes("acust") || t.includes("class") || t.includes("nylon") || t.includes("acoustic")) return "acoustic";
   if (t.includes("chit") || t.includes("elettr") || t.includes("guitar")) return "electric";
   if (t.includes("tast") || t.includes("pian") || t.includes("synth") || t.includes("key") || t.includes("org")) return "keys";
-  if (t.includes("voc") || t.includes("cor") || t.includes("cant") || t.includes("mic")) return "vocals";
+  if (t.includes("voc") || t.includes("vox") || t.includes("cor") || t.includes("cant") || t.includes("mic")) return "vocals";
   if (t.includes("fiat") || t.includes("sax") || t.includes("tromb") || t.includes("clar") || t.includes("flaut") || t.includes("otton")) return "brass";
   if (t.includes("viol") || t.includes("cello") || t.includes("arch") || t.includes("contrab")) return "strings";
   return "person";
 }
+
 function InstrumentGlyph({ type, className = "h-4 w-4" }: { type: Exclude<InstrumentIconType, "auto">; className?: string }) {
   switch (type) {
     case "drums":
@@ -117,6 +135,7 @@ function InstrumentGlyph({ type, className = "h-4 w-4" }: { type: Exclude<Instru
           <path d="M12.5 10.5l-1.8-1.2-2.2 2.2 1.1 1.6c-1.6.5-3.2 1.8-4 3.4-.8 1.6-.2 3.4 1.1 4.4 1.3 1 3.2.8 4.5-.5 1.3-1.3 1.9-2.9 2.1-4.5l1.6 1.1 2.2-2.2-1.2-1.8-3.4-2.5z" />
         </svg>
       );
+
     case "acoustic":
       return (
         <svg viewBox="0 0 24 24" fill="currentColor" className={className}>
@@ -171,11 +190,11 @@ const DEFAULT_SETUPS: StageSetup[] = [
     techContact: "",
     stageNotes: "",
     nodes: [
-      { id: "n1", label: "Batteria", role: "musician", x: 50, y: 24 },
-      { id: "n2", label: "Basso", role: "musician", x: 24, y: 38 },
-      { id: "n3", label: "Chitarra Elettrica", role: "musician", x: 76, y: 38 },
-      { id: "n8", label: "Chitarra Acustica", role: "musician", x: 68, y: 56 },
-      { id: "n4", label: "Voce Lead", role: "musician", x: 50, y: 68 },
+      { id: "n1", label: "Batteria", role: "musician", icon: "drums", x: 50, y: 24 },
+      { id: "n2", label: "Basso", role: "musician", icon: "bass", x: 24, y: 38 },
+      { id: "n3", label: "Chitarra Elettrica", role: "musician", icon: "electric", x: 76, y: 38 },
+      { id: "n8", label: "Chitarra Acustica", role: "musician", icon: "acoustic", x: 68, y: 56 },
+      { id: "n4", label: "Voce Lead", role: "musician", icon: "vocals", x: 50, y: 68 },
       { id: "n5", label: "Spia Front", role: "monitor", x: 50, y: 84 },
       { id: "n7", label: "IEM Batteria", role: "iem", x: 65, y: 24 },
       { id: "n6", label: "220V", role: "power", x: 18, y: 22 },
@@ -184,6 +203,7 @@ const DEFAULT_SETUPS: StageSetup[] = [
     monitors: [],
   },
 ];
+
 export default function StagePlotBuilder() {
   const [setups, setSetups] = useState<StageSetup[]>(DEFAULT_SETUPS);
   const [activeId, setActiveId] = useState<string>("setup-master");
@@ -191,6 +211,11 @@ export default function StagePlotBuilder() {
   const [draggingNodeId, setDraggingNodeId] = useState<string | null>(null);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [expandedStage, setExpandedStage] = useState<boolean>(false);
+
+  const [addingMusician, setAddingMusician] = useState<boolean>(false);
+  const [newCategory, setNewCategory] = useState<Exclude<InstrumentIconType, "auto">>("drums");
+  const [newLabel, setNewLabel] = useState<string>("");
+
   const [openAuxIds, setOpenAuxIds] = useState<Record<string, boolean>>({});
   const [auxSearch, setAuxSearch] = useState<Record<string, string>>({});
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -240,6 +265,36 @@ export default function StagePlotBuilder() {
     });
   };
 
+  const getNextFreeCoordinates = (existingNodes: StageNode[]) => {
+    const slots = [
+      { x: 35, y: 45 },
+      { x: 65, y: 45 },
+      { x: 50, y: 52 },
+      { x: 25, y: 58 },
+      { x: 75, y: 58 },
+      { x: 40, y: 34 },
+      { x: 60, y: 34 },
+      { x: 35, y: 72 },
+      { x: 65, y: 72 },
+      { x: 20, y: 45 },
+      { x: 80, y: 45 },
+      { x: 50, y: 38 },
+    ];
+
+    for (const slot of slots) {
+      const occupied = existingNodes.some(
+        (n) => Math.abs(n.x - slot.x) < 10 && Math.abs(n.y - slot.y) < 10
+      );
+      if (!occupied) return slot;
+    }
+
+    const idx = existingNodes.length;
+    return {
+      x: 20 + ((idx * 17) % 60),
+      y: 25 + ((idx * 13) % 55),
+    };
+  };
+
   const handleCloneSetup = () => {
     const newName = prompt(
       "Nome del nuovo setup clonato (es. Club Piccolo 8 Canali):",
@@ -277,9 +332,28 @@ export default function StagePlotBuilder() {
     });
   };
 
-  const addStageElement = (role: "musician" | "monitor" | "iem" | "power") => {
-    const promptsByRole: Record<StageNode["role"], string> = {
-      musician: "Strumento / Voce (es. Batteria, Percussioni, Fiati, Violino, Cori):",
+  const confirmAddMusician = () => {
+    const catObj = INSTRUMENT_CATEGORIES.find((c) => c.key === newCategory);
+    const finalLabel = newLabel.trim() || catObj?.defaultName || "Strumento";
+    const pos = getNextFreeCoordinates(activeSetup.nodes);
+
+    const newNode: StageNode = {
+      id: `node-${Date.now()}`,
+      label: finalLabel,
+      role: "musician",
+      icon: newCategory,
+      x: pos.x,
+      y: pos.y,
+    };
+
+    updateCurrent({ nodes: [...activeSetup.nodes, newNode] });
+    setSelectedNodeId(newNode.id);
+    setNewLabel("");
+    setAddingMusician(false);
+  };
+
+  const addStageElement = (role: "monitor" | "iem" | "power") => {
+    const promptsByRole: Record<"monitor" | "iem" | "power", string> = {
       monitor: "Nome spia da palco (es. Spia Front SX, Spia Fiati):",
       iem: "Nome sistema In-Ear (es. IEM Batteria, IEM Cori):",
       power: "",
@@ -287,13 +361,13 @@ export default function StagePlotBuilder() {
     const label = role === "power" ? "220V" : prompt(promptsByRole[role]);
     if (!label || !label.trim()) return;
 
+    const pos = getNextFreeCoordinates(activeSetup.nodes);
     const newNode: StageNode = {
       id: `node-${Date.now()}`,
       label: label.trim(),
       role,
-      icon: "auto",
-      x: 50,
-      y: 48,
+      x: pos.x,
+      y: pos.y,
     };
     updateCurrent({ nodes: [...activeSetup.nodes, newNode] });
     setSelectedNodeId(newNode.id);
@@ -303,6 +377,7 @@ export default function StagePlotBuilder() {
     if (selectedNodeId === id) setSelectedNodeId(null);
     updateCurrent({ nodes: activeSetup.nodes.filter((n) => n.id !== id) });
   };
+
   const addChannel = () => {
     const nextNum = activeSetup.channels.length + 1;
     const newCh: InputChannel = {
@@ -448,7 +523,8 @@ export default function StagePlotBuilder() {
           />
         </div>
       </div>
-      {/* PIANTA DEL PALCO CON ICONE STRUMENTI + LEGENDA */}
+
+      {/* PIANTA DEL PALCO CON MENU CATEGORIE + LEGENDA */}
       <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-sm font-bold text-white">
@@ -458,7 +534,7 @@ export default function StagePlotBuilder() {
 
           <div className="no-print flex flex-wrap items-center gap-1.5">
             <button
-              onClick={() => addStageElement("musician")}
+              onClick={() => setAddingMusician(!addingMusician)}
               className="flex items-center gap-1 rounded-lg bg-amber-500 hover:bg-amber-600 px-2.5 py-1.5 text-xs font-bold text-zinc-950"
             >
               <Plus className="h-3.5 w-3.5" /> Strumento / Voce
@@ -498,6 +574,51 @@ export default function StagePlotBuilder() {
             </button>
           </div>
         </div>
+
+        {/* BARRA INSERIMENTO CON TENDINA CATEGORIA + NOME PERSONALIZZATO */}
+        {addingMusician && (
+          <div className="no-print flex flex-wrap items-center gap-2 rounded-xl bg-zinc-950 border border-amber-500/40 p-2.5 text-xs">
+            <select
+              value={newCategory}
+              onChange={(e) => {
+                const cat = e.target.value as Exclude<InstrumentIconType, "auto">;
+                setNewCategory(cat);
+              }}
+              className="rounded-lg bg-zinc-900 border border-zinc-700 px-2.5 py-1.5 font-bold text-amber-400"
+            >
+              {INSTRUMENT_CATEGORIES.map((cat) => (
+                <option key={cat.key} value={cat.key}>
+                  {cat.label}
+                </option>
+              ))}
+            </select>
+
+            <input
+              type="text"
+              placeholder={`Etichetta (es. ${
+                INSTRUMENT_CATEGORIES.find((c) => c.key === newCategory)?.defaultName || "Voce"
+              }, Vox Drum...)`}
+              value={newLabel}
+              onChange={(e) => setNewLabel(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && confirmAddMusician()}
+              className="min-w-[160px] flex-1 rounded-lg bg-zinc-900 border border-zinc-700 px-2.5 py-1.5 text-white"
+            />
+
+            <button
+              onClick={confirmAddMusician}
+              className="rounded-lg bg-amber-500 hover:bg-amber-600 px-3 py-1.5 font-black text-zinc-950"
+            >
+              Aggiungi al Palco
+            </button>
+
+            <button
+              onClick={() => setAddingMusician(false)}
+              className="rounded-lg bg-zinc-800 px-2.5 py-1.5 text-zinc-400 hover:text-white"
+            >
+              Annulla
+            </button>
+          </div>
+        )}
 
         {/* AREA PALCO CON ICONE STRUMENTI */}
         <div
@@ -556,42 +677,31 @@ export default function StagePlotBuilder() {
           })}
         </div>
 
-        {/* SELETTORE MANUALE ICONA QUANDO UNO STRUMENTO È SELEZIONATO */}
+        {/* BARRA MODIFICA RAPIDA ELEMENTO SELEZIONATO */}
         {selectedNode && selectedNode.role === "musician" && (
-          <div className="no-print flex flex-wrap items-center gap-1.5 rounded-xl bg-zinc-950 border border-zinc-800 p-2 text-[11px]">
-            <span className="text-zinc-400 font-semibold mr-1">
-              Icona per <strong>{selectedNode.label}</strong>:
-            </span>
-            {(
-              [
-                ["drums", "Batteria"],
-                ["percussion", "Percussioni"],
-                ["bass", "Basso"],
-                ["electric", "Elettrica"],
-                ["acoustic", "Acustica"],
-                ["keys", "Tastiere"],
-                ["vocals", "Voce"],
-                ["brass", "Fiati"],
-                ["strings", "Violini"],
-                ["person", "Altro"],
-              ] as [InstrumentIconType, string][]
-            ).map(([icKey, icLabel]) => {
-              const active = resolveInstrumentType(selectedNode) === icKey;
-              return (
-                <button
-                  key={icKey}
-                  onClick={() => updateNode(selectedNode.id, { icon: icKey })}
-                  className={`flex items-center gap-1 rounded-lg px-2 py-1 border ${
-                    active
-                      ? "bg-amber-500 text-zinc-950 border-amber-300 font-bold"
-                      : "bg-zinc-900 text-zinc-300 border-zinc-800 hover:border-zinc-700"
-                  }`}
-                >
-                  <InstrumentGlyph type={icKey as Exclude<InstrumentIconType, "auto">} className="h-3.5 w-3.5" />
-                  <span>{icLabel}</span>
-                </button>
-              );
-            })}
+          <div className="no-print flex flex-wrap items-center gap-2 rounded-xl bg-zinc-950 border border-zinc-800 p-2 text-[11px]">
+            <span className="text-zinc-400 font-semibold">Modifica selezionato:</span>
+            <select
+              value={resolveInstrumentType(selectedNode)}
+              onChange={(e) =>
+                updateNode(selectedNode.id, {
+                  icon: e.target.value as Exclude<InstrumentIconType, "auto">,
+                })
+              }
+              className="rounded-lg bg-zinc-900 border border-zinc-700 px-2 py-1 font-bold text-amber-400"
+            >
+              {INSTRUMENT_CATEGORIES.map((cat) => (
+                <option key={cat.key} value={cat.key}>
+                  {cat.label}
+                </option>
+              ))}
+            </select>
+            <input
+              type="text"
+              value={selectedNode.label}
+              onChange={(e) => updateNode(selectedNode.id, { label: e.target.value })}
+              className="min-w-[140px] flex-1 rounded-lg bg-zinc-900 border border-zinc-700 px-2.5 py-1 font-semibold text-white"
+            />
           </div>
         )}
 
@@ -646,6 +756,7 @@ export default function StagePlotBuilder() {
           </div>
         )}
       </div>
+
       {/* INPUT LIST: SCHEDE COMPATTE SU MOBILE + TABELLA SU DESKTOP */}
       <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3">
         <div className="flex items-center justify-between">
@@ -791,6 +902,7 @@ export default function StagePlotBuilder() {
           </>
         )}
       </div>
+
       {/* LINEE AUX: ACCORDION PULITO + RICERCA CANALI */}
       <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3">
         <div className="flex items-center justify-between">
@@ -841,7 +953,6 @@ export default function StagePlotBuilder() {
                   key={mon.id}
                   className="rounded-xl bg-zinc-950 border border-zinc-800 p-3 space-y-2.5 text-xs"
                 >
-                  {/* INTESTAZIONE CARD AUX */}
                   <div className="flex items-center gap-2">
                     <span className="shrink-0 rounded-lg bg-sky-500/15 border border-sky-500/40 px-2.5 py-1.5 font-mono font-black text-sky-400">
                       {mon.auxName}
@@ -885,7 +996,6 @@ export default function StagePlotBuilder() {
                     </button>
                   </div>
 
-                  {/* RIEPILOGO COMPATTO STRUMENTI ATTIVI (> 0%) */}
                   {activeChannels.length > 0 && (
                     <div className="flex flex-wrap gap-1.5">
                       {activeChannels.map((ch) => (
@@ -898,7 +1008,7 @@ export default function StagePlotBuilder() {
                       ))}
                     </div>
                   )}
-                  {/* PANNELLO FADER ESPANDIBILE CON RICERCA */}
+
                   {isOpen && (
                     <div className="no-print pt-2 border-t border-zinc-800/80 space-y-2.5">
                       {namedChannels.length > 6 && (
@@ -973,7 +1083,6 @@ export default function StagePlotBuilder() {
                     </div>
                   )}
 
-                  {/* NOTE EXTRA LINEA AUX */}
                   <input
                     type="text"
                     placeholder="Note linea (es. Click, Riverbero voce...)"
@@ -990,3 +1099,4 @@ export default function StagePlotBuilder() {
     </div>
   );
 }
+
