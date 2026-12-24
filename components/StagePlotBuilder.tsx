@@ -31,17 +31,11 @@ export interface InputChannel {
   notes: string;
 }
 
-export interface AuxLevelItem {
-  id: string;
-  source: string;
-  volume: number; // 0 - 100%
-}
-
 export interface MonitorSend {
   id: string;
   auxName: string;
   targetNodeLabel: string;
-  levels?: AuxLevelItem[];
+  channelVolumes?: Record<string, number>; // channelId -> 0..100
   notes?: string;
 }
 
@@ -74,13 +68,13 @@ const DEFAULT_SETUPS: StageSetup[] = [
     monitors: [],
   },
 ];
+
 export default function StagePlotBuilder() {
   const [setups, setSetups] = useState<StageSetup[]>(DEFAULT_SETUPS);
   const [activeId, setActiveId] = useState<string>("setup-master");
   const [loaded, setLoaded] = useState<boolean>(false);
   const [draggingNodeId, setDraggingNodeId] = useState<string | null>(null);
   const [selectedMonitorTarget, setSelectedMonitorTarget] = useState<string>("");
-  const [selectedSourceByAux, setSelectedSourceByAux] = useState<Record<string, string>>({});
   const stageRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -231,7 +225,7 @@ export default function StagePlotBuilder() {
       id: `mon-${Date.now()}`,
       auxName: `AUX ${nextNum}`,
       targetNodeLabel: nextUnassigned ? nextUnassigned.label : "",
-      levels: [],
+      channelVolumes: {},
       notes: "",
     };
     updateCurrent({ monitors: [...activeSetup.monitors, newMon] });
@@ -250,53 +244,22 @@ export default function StagePlotBuilder() {
     updateCurrent({ monitors: renumbered });
   };
 
-  const addLevelToAux = (auxId: string) => {
-    const validChannels = activeSetup.channels.filter((c) => c.source.trim() !== "");
-    const chosenSource =
-      selectedSourceByAux[auxId] || validChannels[0]?.source || "";
-    if (!chosenSource) {
-      alert("Inserisci prima almeno uno strumento nella Input List!");
-      return;
-    }
-
+  const setAuxChannelVolume = (auxId: string, channelId: string, volume: number) => {
     const targetMon = activeSetup.monitors.find((m) => m.id === auxId);
     if (!targetMon) return;
-
-    const currentLevels = targetMon.levels || [];
-    const newItem: AuxLevelItem = {
-      id: `lvl-${Date.now()}`,
-      source: chosenSource,
-      volume: 65,
-    };
-    updateMonitor(auxId, { levels: [...currentLevels, newItem] });
+    const updatedVols = { ...(targetMon.channelVolumes || {}), [channelId]: volume };
+    updateMonitor(auxId, { channelVolumes: updatedVols });
   };
 
-  const updateAuxVolume = (auxId: string, lvlId: string, volume: number) => {
-    const targetMon = activeSetup.monitors.find((m) => m.id === auxId);
-    if (!targetMon) return;
-    updateMonitor(auxId, {
-      levels: (targetMon.levels || []).map((l) =>
-        l.id === lvlId ? { ...l, volume } : l
-      ),
-    });
-  };
-
-  const removeAuxLevel = (auxId: string, lvlId: string) => {
-    const targetMon = activeSetup.monitors.find((m) => m.id === auxId);
-    if (!targetMon) return;
-    updateMonitor(auxId, {
-      levels: (targetMon.levels || []).filter((l) => l.id !== lvlId),
-    });
-  };
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* BARRA CONTROLLI SETUP & STAMPA PDF */}
-      <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
+      <div className="no-print flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-3.5">
         <div className="flex flex-wrap items-center gap-2">
           <select
             value={activeSetup.id}
             onChange={(e) => setActiveId(e.target.value)}
-            className="rounded-xl border border-zinc-700 bg-zinc-950 px-3.5 py-2 text-sm font-bold text-white"
+            className="rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs sm:text-sm font-bold text-white"
           >
             {setups.map((s) => (
               <option key={s.id} value={s.id}>
@@ -309,7 +272,7 @@ export default function StagePlotBuilder() {
             onClick={handleCloneSetup}
             className="flex items-center gap-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 px-3 py-2 text-xs font-semibold text-amber-400 border border-zinc-700"
           >
-            <Copy className="h-3.5 w-3.5" /> Clona per altro palco
+            <Copy className="h-3.5 w-3.5" /> Clona palco
           </button>
 
           {setups.length > 1 && (
@@ -324,17 +287,17 @@ export default function StagePlotBuilder() {
 
         <button
           onClick={() => window.print()}
-          className="flex items-center gap-2 rounded-xl bg-amber-500 hover:bg-amber-600 px-4 py-2.5 text-xs font-black text-zinc-950 shadow-lg shadow-amber-500/10"
+          className="flex items-center gap-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 px-3.5 py-2 text-xs font-black text-zinc-950 shadow-lg shadow-amber-500/10"
         >
-          <Printer className="h-4 w-4" /> STAMPA / SALVA PDF FONICO
+          <Printer className="h-4 w-4" /> PDF FONICO
         </button>
       </div>
 
       {/* INTESTAZIONE SCHEDA TECNICA */}
-      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5 space-y-3">
+      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs text-zinc-400 mb-1">Nome Configurazione</label>
+            <label className="block text-[11px] text-zinc-400 mb-1">Nome Configurazione</label>
             <input
               type="text"
               value={activeSetup.name}
@@ -343,7 +306,7 @@ export default function StagePlotBuilder() {
             />
           </div>
           <div>
-            <label className="block text-xs text-zinc-400 mb-1">Contatto Referente Tecnico</label>
+            <label className="block text-[11px] text-zinc-400 mb-1">Contatto Referente Tecnico</label>
             <input
               type="text"
               placeholder="Nome e Telefono referente band"
@@ -354,7 +317,7 @@ export default function StagePlotBuilder() {
           </div>
         </div>
         <div>
-          <label className="block text-xs text-zinc-400 mb-1">Note Generali Palco & Corrente</label>
+          <label className="block text-[11px] text-zinc-400 mb-1">Note Generali Palco & Corrente</label>
           <input
             type="text"
             placeholder="Es. Richieste prese 220V Schuko, pedana batteria..."
@@ -366,14 +329,14 @@ export default function StagePlotBuilder() {
       </div>
 
       {/* PIANTA DEL PALCO DRAG & DROP */}
-      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-sm font-bold text-white">
             <SlidersHorizontal className="h-4 w-4 text-amber-500" />
             Pianta Palco
           </div>
 
-          <div className="no-print flex flex-wrap items-center gap-2">
+          <div className="no-print flex flex-wrap items-center gap-1.5">
             <button
               onClick={() => addMusicianOrPower("musician")}
               className="flex items-center gap-1 rounded-lg bg-amber-500 hover:bg-amber-600 px-2.5 py-1.5 text-xs font-bold text-zinc-950"
@@ -388,8 +351,7 @@ export default function StagePlotBuilder() {
               <Zap className="h-3.5 w-3.5" /> 220V
             </button>
 
-            <div className="flex items-center gap-1.5 rounded-xl bg-zinc-950 border border-zinc-700 px-2 py-1">
-              <span className="text-[11px] text-zinc-400 pl-1">Assegna a:</span>
+            <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-zinc-950 border border-zinc-700 px-2 py-1">
               <select
                 value={activeTarget}
                 onChange={(e) => setSelectedMonitorTarget(e.target.value)}
@@ -429,12 +391,12 @@ export default function StagePlotBuilder() {
           onPointerMove={handlePointerMove}
           onPointerUp={() => setDraggingNodeId(null)}
           onPointerLeave={() => setDraggingNodeId(null)}
-          className="relative h-80 md:h-96 w-full rounded-xl border-2 border-dashed border-zinc-700 bg-zinc-950 overflow-hidden touch-none select-none"
+          className="relative h-72 md:h-96 w-full rounded-xl border-2 border-dashed border-zinc-700 bg-zinc-950 overflow-hidden touch-none select-none"
         >
           <span className="absolute top-2 left-3 text-[10px] font-bold uppercase tracking-widest text-zinc-600">
-            FONDO PALCO (BACKLINE)
+            FONDO PALCO
           </span>
-          <span className="absolute bottom-2 inset-x-0 text-center text-[11px] font-black uppercase tracking-widest text-amber-500/70">
+          <span className="absolute bottom-2 inset-x-0 text-center text-[10px] font-black uppercase tracking-widest text-amber-500/70">
             ▼ FRONTE PALCO / PUBBLICO ▼
           </span>
 
@@ -453,10 +415,10 @@ export default function StagePlotBuilder() {
                 key={node.id}
                 onPointerDown={() => setDraggingNodeId(node.id)}
                 style={{ left: `${node.x}%`, top: `${node.y}%` }}
-                className={`absolute -translate-x-1/2 -translate-y-1/2 flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs shadow-lg cursor-grab active:cursor-grabbing ${styleByRole}`}
+                className={`absolute -translate-x-1/2 -translate-y-1/2 flex items-center gap-1 rounded-xl border px-2.5 py-1 text-[11px] sm:text-xs shadow-lg cursor-grab active:cursor-grabbing ${styleByRole}`}
               >
-                <GripHorizontal className="h-3.5 w-3.5 opacity-60 no-print" />
-                <span>{node.label}</span>
+                <GripHorizontal className="h-3 w-3 opacity-60 no-print" />
+                <span className="whitespace-nowrap">{node.label}</span>
                 <button
                   onPointerDown={(e) => e.stopPropagation()}
                   onClick={() => removeNode(node.id)}
@@ -469,8 +431,9 @@ export default function StagePlotBuilder() {
           })}
         </div>
       </div>
+
       {/* TABELLA INPUT LIST (CANALI MIXER) */}
-      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5 space-y-3">
+      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-bold text-white">
             Input List ({activeSetup.channels.length} Canali)
@@ -484,20 +447,20 @@ export default function StagePlotBuilder() {
         </div>
 
         {activeSetup.channels.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-zinc-800 bg-zinc-950/60 p-6 text-center text-xs text-zinc-500">
-            Input List vuota. Clicca &quot;Aggiungi Canale&quot; per inserire strumenti e microfoni.
+          <div className="rounded-xl border border-dashed border-zinc-800 bg-zinc-950/60 p-5 text-center text-xs text-zinc-500">
+            Input List vuota. Inserisci i canali qui e appariranno subito come fader nelle Linee Aux sotto.
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-zinc-800 text-zinc-400">
-                  <th className="py-2 pr-2 w-12">CH</th>
-                  <th className="py-2 px-2">Strumento / Sorgente</th>
-                  <th className="py-2 px-2">Microfono / DI</th>
-                  <th className="py-2 px-2 text-center w-16">+48V</th>
-                  <th className="py-2 px-2">Note / Asta</th>
-                  <th className="py-2 pl-2 w-8 no-print"></th>
+                  <th className="py-2 pr-2 w-10">CH</th>
+                  <th className="py-2 px-1.5">Strumento</th>
+                  <th className="py-2 px-1.5">Mic / DI</th>
+                  <th className="py-2 px-1 text-center w-12">+48V</th>
+                  <th className="py-2 px-1.5">Note</th>
+                  <th className="py-2 pl-1 w-7 no-print"></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-800/70">
@@ -509,19 +472,19 @@ export default function StagePlotBuilder() {
                     <td className="py-1.5 px-1">
                       <input
                         type="text"
-                        placeholder="es. Cassa, Voce Lead..."
+                        placeholder="es. Cassa, Voce..."
                         value={ch.source}
                         onChange={(e) => updateChannel(ch.id, { source: e.target.value })}
-                        className="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-2.5 py-1.5 text-white"
+                        className="w-full min-w-[110px] rounded-lg bg-zinc-950 border border-zinc-800 px-2 py-1.5 text-white"
                       />
                     </td>
                     <td className="py-1.5 px-1">
                       <input
                         type="text"
-                        placeholder="es. SM57, DI Attiva..."
+                        placeholder="es. SM57, DI..."
                         value={ch.micOrDi}
                         onChange={(e) => updateChannel(ch.id, { micOrDi: e.target.value })}
-                        className="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-2.5 py-1.5 text-zinc-200"
+                        className="w-full min-w-[100px] rounded-lg bg-zinc-950 border border-zinc-800 px-2 py-1.5 text-zinc-200"
                       />
                     </td>
                     <td className="py-1.5 px-1 text-center">
@@ -535,10 +498,10 @@ export default function StagePlotBuilder() {
                     <td className="py-1.5 px-1">
                       <input
                         type="text"
-                        placeholder="es. Asta giraffa..."
+                        placeholder="Note..."
                         value={ch.notes}
                         onChange={(e) => updateChannel(ch.id, { notes: e.target.value })}
-                        className="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-2.5 py-1.5 text-zinc-300"
+                        className="w-full min-w-[90px] rounded-lg bg-zinc-950 border border-zinc-800 px-2 py-1.5 text-zinc-300"
                       />
                     </td>
                     <td className="py-1.5 pl-1 no-print">
@@ -556,104 +519,113 @@ export default function StagePlotBuilder() {
           </div>
         )}
       </div>
-      {/* SEZIONE LINEE AUX & BARRE VOLUME COMPATTE */}
-      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 md:p-5 space-y-3">
+
+      {/* SEZIONE LINEE AUX: MINI-MIXER DIRECT TOUCH */}
+      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3">
         <div className="flex items-center justify-between">
-          <h3 className="text-sm font-bold text-white">
-            Linee Aux & Bilanciamento Spie ({activeSetup.monitors.length} Aux)
-          </h3>
+          <div>
+            <h3 className="text-sm font-bold text-white">
+              Linee Aux & Volumi Spie ({activeSetup.monitors.length})
+            </h3>
+            <p className="text-[11px] text-zinc-400">
+              Alza la barra degli strumenti che vuoi sentire in ogni spia (0% = muto)
+            </p>
+          </div>
           <button
             onClick={addMonitor}
-            className="no-print flex items-center gap-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 px-3 py-1.5 text-xs font-bold text-sky-400 border border-zinc-700"
+            className="no-print flex items-center gap-1 rounded-lg bg-sky-500 hover:bg-sky-600 px-3 py-1.5 text-xs font-black text-zinc-950"
           >
             <Plus className="h-3.5 w-3.5" /> Aggiungi AUX
           </button>
         </div>
 
-        <div className="space-y-3">
-          {activeSetup.monitors.map((mon) => {
-            const targetValue = mon.targetNodeLabel || "";
-            const existsOnStage = stageMonitorNodes.some(
-              (n) => n.label === targetValue
-            );
-            const namedChannels = activeSetup.channels.filter(
-              (c) => c.source.trim() !== ""
-            );
-            const selectedSource =
-              selectedSourceByAux[mon.id] || namedChannels[0]?.source || "";
+        {activeSetup.monitors.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-zinc-800 bg-zinc-950/60 p-5 text-center text-xs text-zinc-500">
+            Nessuna linea Aux configurata. Tocca &quot;+ Aggiungi AUX&quot;.
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {activeSetup.monitors.map((mon) => {
+              const targetValue = mon.targetNodeLabel || "";
+              const existsOnStage = stageMonitorNodes.some(
+                (n) => n.label === targetValue
+              );
+              const namedChannels = activeSetup.channels.filter(
+                (c) => c.source.trim() !== ""
+              );
+              const vols = mon.channelVolumes || {};
 
-            return (
-              <div
-                key={mon.id}
-                className="rounded-xl bg-zinc-950 border border-zinc-800 p-3 space-y-2.5 text-xs"
-              >
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-lg bg-sky-500/15 border border-sky-500/40 px-2.5 py-1 font-mono font-black text-sky-400">
-                    {mon.auxName}
-                  </span>
+              return (
+                <div
+                  key={mon.id}
+                  className="rounded-xl bg-zinc-950 border border-zinc-800 p-3 space-y-3 text-xs"
+                >
+                  {/* INTESTAZIONE CARD AUX */}
+                  <div className="flex items-center gap-2">
+                    <span className="shrink-0 rounded-lg bg-sky-500/15 border border-sky-500/40 px-2.5 py-1.5 font-mono font-black text-sky-400">
+                      {mon.auxName}
+                    </span>
 
-                  <span className="text-zinc-500 font-bold">→</span>
+                    <select
+                      value={targetValue}
+                      onChange={(e) =>
+                        updateMonitor(mon.id, { targetNodeLabel: e.target.value })
+                      }
+                      className="min-w-0 flex-1 rounded-lg bg-zinc-900 border border-zinc-700 px-2.5 py-1.5 font-bold text-white"
+                    >
+                      <option value="">-- Assegna Spia / IEM --</option>
+                      {!existsOnStage && targetValue && (
+                        <option value={targetValue}>{targetValue}</option>
+                      )}
+                      {stageMonitorNodes.map((n) => (
+                        <option key={n.id} value={n.label}>
+                          {n.label}
+                        </option>
+                      ))}
+                    </select>
 
-                  <select
-                    value={targetValue}
-                    onChange={(e) =>
-                      updateMonitor(mon.id, { targetNodeLabel: e.target.value })
-                    }
-                    className="flex-1 min-w-[150px] max-w-[230px] rounded-lg bg-zinc-900 border border-zinc-700 px-2.5 py-1.5 font-bold text-white"
-                  >
-                    <option value="">-- Seleziona Spia / IEM --</option>
-                    {!existsOnStage && targetValue && (
-                      <option value={targetValue}>{targetValue}</option>
-                    )}
-                    {stageMonitorNodes.map((n) => (
-                      <option key={n.id} value={n.label}>
-                        {n.label}
-                      </option>
-                    ))}
-                  </select>
+                    <button
+                      onClick={() => removeMonitor(mon.id)}
+                      className="no-print shrink-0 p-1.5 text-zinc-500 hover:text-red-400"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
 
-                  <input
-                    type="text"
-                    placeholder="Note (es. Click, Riverbero...)"
-                    value={mon.notes || ""}
-                    onChange={(e) => updateMonitor(mon.id, { notes: e.target.value })}
-                    className="w-full sm:flex-1 sm:min-w-[160px] rounded-lg bg-zinc-900 border border-zinc-700 px-2.5 py-1.5 text-zinc-300"
-                  />
-
-                  <button
-                    onClick={() => removeMonitor(mon.id)}
-                    className="no-print ml-auto p-1 text-zinc-500 hover:text-red-400"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
-
-                {/* BARRE VOLUME COMPATTE PER MOBILE E TABLET */}
-                <div className="pl-2.5 border-l-2 border-zinc-800 space-y-2">
-                  {(mon.levels || []).length > 0 && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                      {(mon.levels || []).map((lvl) => {
-                        const vol = typeof lvl.volume === "number" ? lvl.volume : 65;
+                  {/* MINI-FADER DIRETTI PER OGNI STRUMENTO DELLA INPUT LIST */}
+                  {namedChannels.length === 0 ? (
+                    <p className="text-[11px] text-zinc-500 italic px-1">
+                      Inserisci gli strumenti nella Input List sopra per regolare i volumi qui.
+                    </p>
+                  ) : (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                      {namedChannels.map((ch) => {
+                        const val = vols[ch.id] ?? 0;
+                        const isActive = val > 0;
                         return (
                           <div
-                            key={lvl.id}
-                            className="rounded-lg bg-zinc-900 border border-zinc-800 px-2.5 py-1.5 space-y-1"
+                            key={ch.id}
+                            className={`rounded-lg border px-2.5 py-1.5 transition-colors ${
+                              isActive
+                                ? "bg-zinc-900 border-amber-500/40"
+                                : "bg-zinc-900/40 border-zinc-800/80 opacity-75"
+                            }`}
                           >
-                            <div className="flex items-center justify-between gap-2 text-[11px]">
-                              <span className="truncate font-semibold text-zinc-200">
-                                {lvl.source}
+                            <div className="flex items-center justify-between gap-1 text-[11px] mb-1">
+                              <span
+                                className={`truncate font-semibold ${
+                                  isActive ? "text-white" : "text-zinc-400"
+                                }`}
+                              >
+                                {ch.source}
                               </span>
-                              <div className="flex items-center gap-1.5 shrink-0">
-                                <span className="font-mono font-bold text-amber-400">
-                                  {vol}%
-                                </span>
-                                <button
-                                  onClick={() => removeAuxLevel(mon.id, lvl.id)}
-                                  className="no-print text-zinc-500 hover:text-red-400 leading-none"
-                                >
-                                  ×
-                                </button>
-                              </div>
+                              <span
+                                className={`shrink-0 font-mono text-[10px] font-bold ${
+                                  isActive ? "text-amber-400" : "text-zinc-600"
+                                }`}
+                              >
+                                {val === 0 ? "OFF" : `${val}%`}
+                              </span>
                             </div>
 
                             <input
@@ -661,11 +633,15 @@ export default function StagePlotBuilder() {
                               min={0}
                               max={100}
                               step={5}
-                              value={vol}
+                              value={val}
                               onChange={(e) =>
-                                updateAuxVolume(mon.id, lvl.id, Number(e.target.value))
+                                setAuxChannelVolume(
+                                  mon.id,
+                                  ch.id,
+                                  Number(e.target.value)
+                                )
                               }
-                              className="block w-full accent-amber-500 cursor-pointer h-1 bg-zinc-800 rounded-lg"
+                              className="block w-full accent-amber-500 cursor-pointer h-1.5 bg-zinc-800 rounded-lg"
                             />
                           </div>
                         );
@@ -673,40 +649,21 @@ export default function StagePlotBuilder() {
                     </div>
                   )}
 
-                  <div className="no-print flex flex-wrap items-center gap-1.5">
-                    <select
-                      value={selectedSource}
-                      onChange={(e) =>
-                        setSelectedSourceByAux({
-                          ...selectedSourceByAux,
-                          [mon.id]: e.target.value,
-                        })
-                      }
-                      className="max-w-[180px] rounded-lg bg-zinc-900 border border-zinc-800 px-2 py-1 text-[11px] text-zinc-300"
-                    >
-                      {namedChannels.length === 0 ? (
-                        <option value="">Input List vuota</option>
-                      ) : (
-                        namedChannels.map((ch) => (
-                          <option key={ch.id} value={ch.source}>
-                            Ch {ch.channelNum}: {ch.source}
-                          </option>
-                        ))
-                      )}
-                    </select>
-                    <button
-                      onClick={() => addLevelToAux(mon.id)}
-                      className="rounded-lg bg-zinc-800 hover:bg-zinc-700 px-2.5 py-1 text-[11px] font-semibold text-amber-400 border border-zinc-700"
-                    >
-                      + Strumento in spia
-                    </button>
-                  </div>
+                  {/* NOTE EXTRA LINEA AUX */}
+                  <input
+                    type="text"
+                    placeholder="Note linea (es. Click, Riverbero voce...)"
+                    value={mon.notes || ""}
+                    onChange={(e) => updateMonitor(mon.id, { notes: e.target.value })}
+                    className="w-full rounded-lg bg-zinc-900/70 border border-zinc-800 px-2.5 py-1.5 text-[11px] text-zinc-300"
+                  />
                 </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );
 }
+
