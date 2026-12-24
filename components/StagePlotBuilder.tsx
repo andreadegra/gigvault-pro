@@ -73,8 +73,6 @@ const DEFAULT_SETUPS: StageSetup[] = [
     monitors: [],
   },
 ];
-
-
 export default function StagePlotBuilder() {
   const [setups, setSetups] = useState<StageSetup[]>(DEFAULT_SETUPS);
   const [activeId, setActiveId] = useState<string>("setup-master");
@@ -242,8 +240,6 @@ export default function StagePlotBuilder() {
   const toggleAuxOpen = (id: string) => {
     setOpenAuxIds((prev) => ({ ...prev, [id]: !prev[id] }));
   };
-
-
   return (
     <div className="space-y-5">
       {/* BARRA CONTROLLI SETUP & STAMPA PDF */}
@@ -420,8 +416,6 @@ export default function StagePlotBuilder() {
           })}
         </div>
       </div>
-
-
       {/* INPUT LIST: SCHEDE COMPATTE SU MOBILE + TABELLA SU DESKTOP */}
       <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3">
         <div className="flex items-center justify-between">
@@ -567,8 +561,6 @@ export default function StagePlotBuilder() {
           </>
         )}
       </div>
-
-
       {/* LINEE AUX: ACCORDION PULITO + RICERCA CANALI */}
       <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3">
         <div className="flex items-center justify-between">
@@ -769,5 +761,3 @@ export default function StagePlotBuilder() {
     </div>
   );
 }
-
-
