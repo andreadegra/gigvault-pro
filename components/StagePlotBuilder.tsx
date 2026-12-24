@@ -11,10 +11,7 @@ import {
   Headphones,
   Zap,
   User,
-  Drum,
   Mic,
-  Piano,
-  Music,
   ChevronDown,
   ChevronUp,
   Search,
@@ -23,10 +20,24 @@ import {
 } from "lucide-react";
 import { loadStoreData, saveStoreData } from "@/lib/storage";
 
+export type InstrumentIconType =
+  | "auto"
+  | "drums"
+  | "percussion"
+  | "bass"
+  | "electric"
+  | "acoustic"
+  | "keys"
+  | "vocals"
+  | "brass"
+  | "strings"
+  | "person";
+
 export interface StageNode {
   id: string;
   label: string;
   role: "musician" | "monitor" | "iem" | "power";
+  icon?: InstrumentIconType;
   x: number;
   y: number;
 }
@@ -58,92 +69,99 @@ export interface StageSetup {
   monitors: MonitorSend[];
 }
 
-function BassGuitarIcon({ className = "h-3.5 w-3.5" }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-    >
-      <path d="M19 3l2 2-2.5 2.5-2-2L19 3z" />
-      <path d="M16.5 5.5L11 11" />
-      <path d="M11 11c-1.5-.8-3.5-.5-4.8.8-1.8 1.8-2.2 4.8-.7 6.3 1.5 1.5 4.5 1.1 6.3-.7 1.3-1.3 1.6-3.3.8-4.8" />
-      <path d="M7.5 16.5l1.5-1.5" />
-      <circle cx="9.8" cy="14.2" r="0.8" fill="currentColor" />
-    </svg>
-  );
+function resolveInstrumentType(node: StageNode): Exclude<InstrumentIconType, "auto"> {
+  if (node.icon && node.icon !== "auto") return node.icon;
+  const t = node.label.toLowerCase();
+  if (t.includes("perc") || t.includes("conga") || t.includes("bongo") || t.includes("cajon") || t.includes("timb")) return "percussion";
+  if (t.includes("batt") || t.includes("drum")) return "drums";
+  if (t.includes("bass")) return "bass";
+  if (t.includes("acust") || t.includes("class") || t.includes("nylon") || t.includes("acoustic")) return "acoustic";
+  if (t.includes("chit") || t.includes("elettr") || t.includes("guitar")) return "electric";
+  if (t.includes("tast") || t.includes("pian") || t.includes("synth") || t.includes("key") || t.includes("org")) return "keys";
+  if (t.includes("voc") || t.includes("cor") || t.includes("cant") || t.includes("mic")) return "vocals";
+  if (t.includes("fiat") || t.includes("sax") || t.includes("tromb") || t.includes("clar") || t.includes("flaut") || t.includes("otton")) return "brass";
+  if (t.includes("viol") || t.includes("cello") || t.includes("arch") || t.includes("contrab")) return "strings";
+  return "person";
+}
+function InstrumentGlyph({ type, className = "h-4 w-4" }: { type: Exclude<InstrumentIconType, "auto">; className?: string }) {
+  switch (type) {
+    case "drums":
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className={className}>
+          <circle cx="12" cy="14" r="6" />
+          <path d="M3 7h6M15 7h6M6 7v5M18 7v5M9 20l-2 2M15 20l2 2" strokeLinecap="round" />
+        </svg>
+      );
+    case "percussion":
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className={className}>
+          <path d="M5 6h5l-1 13H6L5 6zM14 8h5l-1 11h-3L14 8z" strokeLinejoin="round" />
+          <ellipse cx="7.5" cy="6" rx="2.5" ry="1.2" />
+          <ellipse cx="16.5" cy="8" rx="2.5" ry="1.2" />
+        </svg>
+      );
+    case "bass":
+      return (
+        <svg viewBox="0 0 24 24" fill="currentColor" className={className}>
+          <path d="M20.5 2.5l1 1-2.5 2.5-1-1 2.5-2.5z" />
+          <path d="M18.5 4.5L12 11" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+          <path d="M12.5 10.5c-1.8-1-4-.5-5.5 1-2 2-2.5 5.2-.8 6.9 1.7 1.7 4.9 1.2 6.9-.8 1.5-1.5 2-3.7 1-5.5l-1.6-1.6z" />
+          <circle cx="9.2" cy="15.2" r="1.1" fill="white" fillOpacity="0.85" />
+        </svg>
+      );
+    case "electric":
+      return (
+        <svg viewBox="0 0 24 24" fill="currentColor" className={className}>
+          <path d="M19.5 3l1.5 1.5-2 2-1.5-1.5 2-2z" />
+          <path d="M18 5l-5.5 5.5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+          <path d="M12.5 10.5l-1.8-1.2-2.2 2.2 1.1 1.6c-1.6.5-3.2 1.8-4 3.4-.8 1.6-.2 3.4 1.1 4.4 1.3 1 3.2.8 4.5-.5 1.3-1.3 1.9-2.9 2.1-4.5l1.6 1.1 2.2-2.2-1.2-1.8-3.4-2.5z" />
+        </svg>
+      );
+    case "acoustic":
+      return (
+        <svg viewBox="0 0 24 24" fill="currentColor" className={className}>
+          <path d="M18.5 3.5l2 2-1.8 1.8-2-2 1.8-1.8z" />
+          <path d="M17.2 5.2L12.5 10" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+          <path d="M12.8 9.6c-1.3-.6-2.9-.3-3.9.7-.8.8-1.1 1.8-1 2.8-1.2.1-2.3.6-3.2 1.5-1.8 1.8-1.9 4.5-.2 6.2 1.7 1.7 4.4 1.6 6.2-.2.9-.9 1.4-2 1.5-3.2 1 .1 2-.2 2.8-1 1-1 1.3-2.6.7-3.9l-2.9-2.9z" />
+          <circle cx="9.6" cy="14.8" r="1.6" fill="#09090b" />
+        </svg>
+      );
+    case "keys":
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
+          <rect x="2.5" y="5" width="19" height="14" rx="2" />
+          <path d="M7.2 5v14M12 5v14M16.8 5v14" />
+          <path d="M5.8 5v7.5h2.8V5M10.6 5v7.5h2.8V5M15.4 5v7.5h2.8V5" fill="currentColor" />
+        </svg>
+      );
+    case "vocals":
+      return <Mic className={className} />;
+    case "brass":
+      return (
+        <svg viewBox="0 0 24 24" fill="currentColor" className={className}>
+          <path d="M3 10.5h9l6.5-4.5v12L12 13.5H3v-3z" />
+          <path d="M2 9v6M8 13.5v3.5h4v-3.5" stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" />
+        </svg>
+      );
+    case "strings":
+      return (
+        <svg viewBox="0 0 24 24" fill="currentColor" className={className}>
+          <path d="M19 3l2 2-1.5 1.5-2-2L19 3z" />
+          <path d="M17.8 4.8L13 9.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          <path d="M13 9.2c-1.4-.7-3-.3-4 .7-.7.7-1 1.6-.9 2.5-1 .1-2 .5-2.8 1.3-1.6 1.6-1.7 4.1-.2 5.6 1.5 1.5 4 1.4 5.6-.2.8-.8 1.2-1.8 1.3-2.8.9.1 1.8-.2 2.5-.9 1-1 1.4-2.6.7-4L13 9.2z" />
+          <path d="M4 20L20 4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+        </svg>
+      );
+    default:
+      return <User className={className} />;
+  }
 }
 
-function AcousticGuitarIcon({ className = "h-3.5 w-3.5" }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-    >
-      <path d="M18.5 3.5l2 2-1.5 1.5-2-2 1.5-1.5z" />
-      <path d="M17 5l-4.5 4.5" />
-      <path d="M12.5 9.5c-1.2-.5-2.6-.2-3.5.7-.7.7-1 1.6-.9 2.5-1.1.1-2.1.6-2.9 1.4-1.6 1.6-1.7 4.1-.2 5.6 1.5 1.5 4 1.4 5.6-.2.8-.8 1.3-1.8 1.4-2.9.9.1 1.8-.2 2.5-.9.9-.9 1.2-2.3.7-3.5" />
-      <circle cx="9.5" cy="14.5" r="1.3" />
-    </svg>
-  );
-}
-
-function ElectricGuitarIcon({ className = "h-3.5 w-3.5" }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-    >
-      <path d="M19.5 3l1.5 1.5-2 2-1.5-1.5 2-2z" />
-      <path d="M17.5 5L12 10.5" />
-      <path d="M12 10.5l-1.5-1-2 2 1 1.5c-1.5.5-3 1.8-3.8 3.3-.8 1.5-.3 3.2 1 4.2 1.3 1 3.1.9 4.3-.3 1.2-1.2 1.8-2.7 2-4.2l1.5 1 2-2-1-1.5" />
-      <path d="M8.5 17.5l2-2" />
-    </svg>
-  );
-}
-
-function renderStageIcon(node: StageNode, className = "h-3.5 w-3.5") {
+function renderStageIcon(node: StageNode, className = "h-4 w-4") {
   if (node.role === "monitor") return <Volume2 className={className} />;
   if (node.role === "iem") return <Headphones className={className} />;
   if (node.role === "power") return <Zap className={className} />;
-
-  const text = node.label.toLowerCase();
-  if (text.includes("batt") || text.includes("drum") || text.includes("perc")) {
-    return <Drum className={className} />;
-  }
-  if (text.includes("bass")) {
-    return <BassGuitarIcon className={className} />;
-  }
-  if (text.includes("acust") || text.includes("class") || text.includes("acoustic") || text.includes("nylon")) {
-    return <AcousticGuitarIcon className={className} />;
-  }
-  if (text.includes("chit") || text.includes("elettr") || text.includes("guitar")) {
-    return <ElectricGuitarIcon className={className} />;
-  }
-  if (text.includes("voc") || text.includes("cor") || text.includes("cant") || text.includes("mic")) {
-    return <Mic className={className} />;
-  }
-  if (text.includes("tast") || text.includes("pian") || text.includes("synth") || text.includes("key")) {
-    return <Piano className={className} />;
-  }
-  if (text.includes("fiat") || text.includes("sax") || text.includes("tromb") || text.includes("viol")) {
-    return <Music className={className} />;
-  }
-  return <User className={className} />;
+  return <InstrumentGlyph type={resolveInstrumentType(node)} className={className} />;
 }
 
 const DEFAULT_SETUPS: StageSetup[] = [
@@ -154,9 +172,9 @@ const DEFAULT_SETUPS: StageSetup[] = [
     stageNotes: "",
     nodes: [
       { id: "n1", label: "Batteria", role: "musician", x: 50, y: 24 },
-      { id: "n2", label: "Basso", role: "musician", x: 25, y: 38 },
-      { id: "n3", label: "Chitarra Elettrica", role: "musician", x: 75, y: 38 },
-      { id: "n8", label: "Chitarra Acustica", role: "musician", x: 68, y: 55 },
+      { id: "n2", label: "Basso", role: "musician", x: 24, y: 38 },
+      { id: "n3", label: "Chitarra Elettrica", role: "musician", x: 76, y: 38 },
+      { id: "n8", label: "Chitarra Acustica", role: "musician", x: 68, y: 56 },
       { id: "n4", label: "Voce Lead", role: "musician", x: 50, y: 68 },
       { id: "n5", label: "Spia Front", role: "monitor", x: 50, y: 84 },
       { id: "n7", label: "IEM Batteria", role: "iem", x: 65, y: 24 },
@@ -216,6 +234,12 @@ export default function StagePlotBuilder() {
     persistSetups(updated);
   };
 
+  const updateNode = (id: string, patch: Partial<StageNode>) => {
+    updateCurrent({
+      nodes: activeSetup.nodes.map((n) => (n.id === id ? { ...n, ...patch } : n)),
+    });
+  };
+
   const handleCloneSetup = () => {
     const newName = prompt(
       "Nome del nuovo setup clonato (es. Club Piccolo 8 Canali):",
@@ -252,9 +276,10 @@ export default function StagePlotBuilder() {
       ),
     });
   };
+
   const addStageElement = (role: "musician" | "monitor" | "iem" | "power") => {
     const promptsByRole: Record<StageNode["role"], string> = {
-      musician: "Strumento / Musicista (es. Batteria, Chitarra Elettrica, Chitarra Acustica, Basso):",
+      musician: "Strumento / Voce (es. Batteria, Percussioni, Fiati, Violino, Cori):",
       monitor: "Nome spia da palco (es. Spia Front SX, Spia Fiati):",
       iem: "Nome sistema In-Ear (es. IEM Batteria, IEM Cori):",
       power: "",
@@ -266,6 +291,7 @@ export default function StagePlotBuilder() {
       id: `node-${Date.now()}`,
       label: label.trim(),
       role,
+      icon: "auto",
       x: 50,
       y: 48,
     };
@@ -277,7 +303,6 @@ export default function StagePlotBuilder() {
     if (selectedNodeId === id) setSelectedNodeId(null);
     updateCurrent({ nodes: activeSetup.nodes.filter((n) => n.id !== id) });
   };
-
   const addChannel = () => {
     const nextNum = activeSetup.channels.length + 1;
     const newCh: InputChannel = {
@@ -346,6 +371,7 @@ export default function StagePlotBuilder() {
   const toggleAuxOpen = (id: string) => {
     setOpenAuxIds((prev) => ({ ...prev, [id]: !prev[id] }));
   };
+
   return (
     <div className="space-y-5">
       {/* BARRA CONTROLLI SETUP & STAMPA PDF */}
@@ -422,7 +448,6 @@ export default function StagePlotBuilder() {
           />
         </div>
       </div>
-
       {/* PIANTA DEL PALCO CON ICONE STRUMENTI + LEGENDA */}
       <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -436,7 +461,7 @@ export default function StagePlotBuilder() {
               onClick={() => addStageElement("musician")}
               className="flex items-center gap-1 rounded-lg bg-amber-500 hover:bg-amber-600 px-2.5 py-1.5 text-xs font-bold text-zinc-950"
             >
-              <Plus className="h-3.5 w-3.5" /> Strumento
+              <Plus className="h-3.5 w-3.5" /> Strumento / Voce
             </button>
 
             <button
@@ -473,6 +498,7 @@ export default function StagePlotBuilder() {
             </button>
           </div>
         </div>
+
         {/* AREA PALCO CON ICONE STRUMENTI */}
         <div
           ref={stageRef}
@@ -503,7 +529,7 @@ export default function StagePlotBuilder() {
             const isSelected = selectedNodeId === node.id;
             const styleByRole =
               node.role === "musician"
-                ? "bg-amber-500 text-zinc-950 border-amber-300 font-black"
+                ? "bg-amber-500 text-zinc-950 border-amber-200 font-black"
                 : node.role === "monitor"
                 ? "bg-sky-500/25 text-sky-300 border-sky-400 font-bold"
                 : node.role === "iem"
@@ -519,16 +545,55 @@ export default function StagePlotBuilder() {
                   setSelectedNodeId(node.id);
                 }}
                 style={{ left: `${node.x}%`, top: `${node.y}%` }}
-                className={`absolute -translate-x-1/2 -translate-y-1/2 flex items-center justify-center gap-1 rounded-full border px-2.5 py-1.5 text-[11px] shadow-lg cursor-grab active:cursor-grabbing ${styleByRole} ${
+                className={`absolute -translate-x-1/2 -translate-y-1/2 flex items-center justify-center gap-1 rounded-full border-2 px-2.5 py-1.5 text-[11px] shadow-lg cursor-grab active:cursor-grabbing ${styleByRole} ${
                   isSelected ? "ring-2 ring-white scale-110 z-10" : ""
                 }`}
               >
-                {renderStageIcon(node, "h-3.5 w-3.5")}
+                {renderStageIcon(node, "h-4 w-4")}
                 {shortCode && <span className="font-mono text-[10px]">{shortCode}</span>}
               </div>
             );
           })}
         </div>
+
+        {/* SELETTORE MANUALE ICONA QUANDO UNO STRUMENTO È SELEZIONATO */}
+        {selectedNode && selectedNode.role === "musician" && (
+          <div className="no-print flex flex-wrap items-center gap-1.5 rounded-xl bg-zinc-950 border border-zinc-800 p-2 text-[11px]">
+            <span className="text-zinc-400 font-semibold mr-1">
+              Icona per <strong>{selectedNode.label}</strong>:
+            </span>
+            {(
+              [
+                ["drums", "Batteria"],
+                ["percussion", "Percussioni"],
+                ["bass", "Basso"],
+                ["electric", "Elettrica"],
+                ["acoustic", "Acustica"],
+                ["keys", "Tastiere"],
+                ["vocals", "Voce"],
+                ["brass", "Fiati"],
+                ["strings", "Violini"],
+                ["person", "Altro"],
+              ] as [InstrumentIconType, string][]
+            ).map(([icKey, icLabel]) => {
+              const active = resolveInstrumentType(selectedNode) === icKey;
+              return (
+                <button
+                  key={icKey}
+                  onClick={() => updateNode(selectedNode.id, { icon: icKey })}
+                  className={`flex items-center gap-1 rounded-lg px-2 py-1 border ${
+                    active
+                      ? "bg-amber-500 text-zinc-950 border-amber-300 font-bold"
+                      : "bg-zinc-900 text-zinc-300 border-zinc-800 hover:border-zinc-700"
+                  }`}
+                >
+                  <InstrumentGlyph type={icKey as Exclude<InstrumentIconType, "auto">} className="h-3.5 w-3.5" />
+                  <span>{icLabel}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {/* LEGENDA SIMBOLI PALCO */}
         {activeSetup.nodes.length > 0 && (
@@ -559,7 +624,7 @@ export default function StagePlotBuilder() {
                     <span
                       className={`shrink-0 inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold ${badgeColor}`}
                     >
-                      {renderStageIcon(node, "h-3 w-3")}
+                      {renderStageIcon(node, "h-3.5 w-3.5")}
                       {shortCode && <span>{shortCode}</span>}
                     </span>
                     <span className="truncate font-semibold text-zinc-200">
