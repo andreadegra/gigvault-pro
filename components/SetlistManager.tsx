@@ -568,7 +568,7 @@ useEffect(() => {
               >
                 {playingSongId === selectedSong.id ? (
                   <>
-                    <Square className="h-3.5 w-3.5 fill-current" /> STOP
+                    <Square className="h-3.5 w-3.5 fill-current" /> STOP CLICK
                   </>
                 ) : (
                   <>
