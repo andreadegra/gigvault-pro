@@ -71,6 +71,7 @@ export async function exportFullBackup(): Promise<void> {
 
   allKeysReq.onsuccess = async () => {
     const keys = allKeysReq.result;
+    const dateStr = new Date().toISOString().slice(0, 10);
     const backup: Record<string, unknown> = {
       exportedAt: new Date().toISOString(),
       app: "GigVault Pro",
@@ -80,13 +81,43 @@ export async function exportFullBackup(): Promise<void> {
       backup[String(k)] = await loadStoreData(String(k), null);
     }
 
-    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
+    const fileName = `gigvault-backup-${dateStr}.json`;
+    const jsonString = JSON.stringify(backup, null, 2);
+    const file = new File([jsonString], fileName, { type: "application/json" });
+
+    // Smartphone / Tablet: apre Mail / Condivisione con il file già allegato
+    if (
+      typeof navigator !== "undefined" &&
+      navigator.canShare &&
+      navigator.canShare({ files: [file] })
+    ) {
+      try {
+        await navigator.share({
+          title: `Backup GigVault Pro - ${dateStr}`,
+          text: `Configurazione completa GigVault Pro (${dateStr}). Salva l'allegato e importalo da "Importa" su qualsiasi dispositivo.`,
+          files: [file],
+        });
+        return;
+      } catch {
+        // Se annullato o non supportato, esegue il download + mailto
+      }
+    }
+
+    // PC: scarica il file .json e apre l'email precompilata
+    const url = URL.createObjectURL(file);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `gigvault-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = fileName;
+    document.body.appendChild(a);
     a.click();
+    document.body.removeChild(a);
     URL.revokeObjectURL(url);
+
+    const subject = encodeURIComponent(`Backup GigVault Pro - ${dateStr}`);
+    const body = encodeURIComponent(
+      `Ciao,\n\nallega a questa email il file "${fileName}" appena scaricato nella cartella Download.\n\nPer ripristinarlo su un altro tablet o PC:\n1. Apri GigVault Pro\n2. Clicca su "Importa"\n3. Seleziona il file ${fileName}`
+    );
+    window.location.href = `mailto:?subject=${subject}&body=${body}`;
   };
 }
 
