@@ -17,6 +17,9 @@ import {
   LayoutGrid,
   ListOrdered,
   SlidersHorizontal,
+  ChevronDown,
+  ChevronUp,
+  FileText,
 } from "lucide-react";
 import { loadStoreData, saveStoreData } from "@/lib/storage";
 
@@ -86,6 +89,7 @@ export default function StagePlotBuilder() {
   const [isLoaded, setIsLoaded] = useState(false);
 
   const [subTab, setSubTab] = useState<"map" | "inputs" | "aux">("map");
+  const [isHeaderOpen, setIsHeaderOpen] = useState(false);
   const [selectedElId, setSelectedElId] = useState<string | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -224,7 +228,6 @@ export default function StagePlotBuilder() {
   const getBadgeStyle = (category: ElementCategory) => {
     switch (category) {
       case "instrument":
-        // Stile pillola come IEM ma in giallo tenue
         return "border-amber-300/70 bg-amber-300/15 text-amber-200 shadow-amber-300/10";
       case "wedge":
         return "border-sky-400/70 bg-sky-500/15 text-sky-300";
@@ -238,135 +241,167 @@ export default function StagePlotBuilder() {
     activePlot.elements.find((e) => e.id === selectedElId) || null;
 
   return (
-    <div className="space-y-4 pb-24">
-      {/* Barra Configurazioni Palco */}
-      <div className="no-print flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-3">
-        <div className="flex flex-wrap items-center gap-2 flex-1">
-          <select
-            value={activePlot.id}
-            onChange={(e) => {
-              setSelectedElId(null);
-              setActivePlotId(e.target.value);
-            }}
-            className="min-w-[200px] flex-1 sm:max-w-xs rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs sm:text-sm font-bold text-white"
-          >
-            {plots.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
+    <div className="space-y-2.5 pb-24">
+      {/* Barra Configurazioni su UNA SOLA RIGA */}
+      <div className="no-print flex items-center gap-1.5 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-2">
+        <select
+          value={activePlot.id}
+          onChange={(e) => {
+            setSelectedElId(null);
+            setActivePlotId(e.target.value);
+          }}
+          className="min-w-0 flex-1 rounded-xl border border-zinc-700 bg-zinc-950 px-2.5 py-2 text-xs sm:text-sm font-bold text-white"
+        >
+          {plots.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
 
+        <button
+          onClick={() => {
+            const name = prompt("Nome nuova configurazione palco:");
+            if (!name || !name.trim()) return;
+            const newPlot: StagePlotConfig = {
+              id: `plot-${Date.now()}`,
+              name: name.trim(),
+              contact: "",
+              generalNotes: "",
+              elements: [],
+              inputs: [],
+              auxes: [],
+            };
+            setPlots((prev) => [...prev, newPlot]);
+            setActivePlotId(newPlot.id);
+          }}
+          title="Nuova Configurazione"
+          className="shrink-0 flex items-center gap-1 rounded-xl bg-zinc-800 hover:bg-zinc-700 px-2.5 py-2 text-xs font-bold text-zinc-200 border border-zinc-700"
+        >
+          <Plus className="h-3.5 w-3.5 text-emerald-400" />
+          <span className="hidden sm:inline">Nuovo</span>
+        </button>
+
+        <button
+          onClick={() => {
+            const name = prompt(
+              "Nome copia configurazione:",
+              `${activePlot.name} (Copia)`
+            );
+            if (!name || !name.trim()) return;
+            const copy: StagePlotConfig = {
+              ...activePlot,
+              id: `plot-${Date.now()}`,
+              name: name.trim(),
+            };
+            setPlots((prev) => [...prev, copy]);
+            setActivePlotId(copy.id);
+          }}
+          title="Clona Configurazione"
+          className="shrink-0 flex items-center gap-1 rounded-xl bg-zinc-800 hover:bg-zinc-700 px-2.5 py-2 text-xs font-bold text-zinc-200 border border-zinc-700"
+        >
+          <Copy className="h-3.5 w-3.5 text-emerald-400" />
+          <span className="hidden sm:inline">Clona</span>
+        </button>
+
+        {plots.length > 1 && (
           <button
             onClick={() => {
-              const name = prompt("Nome nuova configurazione palco:");
-              if (!name || !name.trim()) return;
-              const newPlot: StagePlotConfig = {
-                id: `plot-${Date.now()}`,
-                name: name.trim(),
-                contact: "",
-                generalNotes: "",
-                elements: [],
-                inputs: [],
-                auxes: [],
-              };
-              setPlots((prev) => [...prev, newPlot]);
-              setActivePlotId(newPlot.id);
+              if (!confirm(`Eliminare "${activePlot.name}"?`)) return;
+              const rem = plots.filter((p) => p.id !== activePlot.id);
+              setPlots(rem);
+              setActivePlotId(rem[0].id);
             }}
-            className="flex items-center gap-1 rounded-xl bg-zinc-800 hover:bg-zinc-700 px-3 py-2 text-xs font-semibold text-zinc-200 border border-zinc-700"
+            title="Elimina Configurazione"
+            className="shrink-0 p-2 rounded-xl bg-zinc-800 hover:bg-red-500/20 text-zinc-400 hover:text-red-400 border border-zinc-700"
           >
-            <Plus className="h-3.5 w-3.5 text-emerald-400" /> Nuovo
+            <Trash2 className="h-3.5 w-3.5" />
           </button>
-
-          <button
-            onClick={() => {
-              const name = prompt(
-                "Nome copia configurazione:",
-                `${activePlot.name} (Copia)`
-              );
-              if (!name || !name.trim()) return;
-              const copy: StagePlotConfig = {
-                ...activePlot,
-                id: `plot-${Date.now()}`,
-                name: name.trim(),
-              };
-              setPlots((prev) => [...prev, copy]);
-              setActivePlotId(copy.id);
-            }}
-            className="flex items-center gap-1 rounded-xl bg-zinc-800 hover:bg-zinc-700 px-3 py-2 text-xs font-semibold text-zinc-200 border border-zinc-700"
-          >
-            <Copy className="h-3.5 w-3.5 text-emerald-400" /> Clona
-          </button>
-
-          {plots.length > 1 && (
-            <button
-              onClick={() => {
-                if (!confirm(`Eliminare "${activePlot.name}"?`)) return;
-                const rem = plots.filter((p) => p.id !== activePlot.id);
-                setPlots(rem);
-                setActivePlotId(rem[0].id);
-              }}
-              className="p-2 rounded-xl bg-zinc-800 hover:bg-red-500/20 text-zinc-400 hover:text-red-400 border border-zinc-700"
-            >
-              <Trash2 className="h-4 w-4" />
-            </button>
-          )}
-        </div>
+        )}
       </div>
 
-      {/* Dati Tecnici Generali */}
-      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-4 space-y-3">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <div>
-            <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
-              Nome Configurazione
-            </label>
-            <input
-              type="text"
-              value={activePlot.name}
-              onChange={(e) =>
-                updateActivePlot((p) => ({ ...p, name: e.target.value }))
-              }
-              className="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm font-bold text-white"
-            />
+      {/* Menu a Tendina: Intestazione Scheda Tecnica */}
+      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setIsHeaderOpen(!isHeaderOpen)}
+          className="no-print w-full flex items-center justify-between px-3.5 py-2.5 text-left hover:bg-zinc-800/40 transition"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <FileText className="h-4 w-4 shrink-0 text-emerald-400" />
+            <span className="text-xs font-black text-white truncate">
+              Intestazione Scheda Tecnica
+            </span>
+            {activePlot.contact && (
+              <span className="hidden sm:inline text-[11px] text-zinc-400 truncate">
+                • {activePlot.contact}
+              </span>
+            )}
           </div>
-          <div>
-            <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
-              Contatto Referente Tecnico
-            </label>
-            <input
-              type="text"
-              placeholder="Nome e Telefono referente band"
-              value={activePlot.contact}
-              onChange={(e) =>
-                updateActivePlot((p) => ({ ...p, contact: e.target.value }))
-              }
-              className="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-white"
-            />
-          </div>
-        </div>
+          {isHeaderOpen ? (
+            <ChevronUp className="h-4 w-4 shrink-0 text-zinc-400" />
+          ) : (
+            <ChevronDown className="h-4 w-4 shrink-0 text-zinc-400" />
+          )}
+        </button>
 
-        <div>
-          <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
-            Note Generali Palco & Corrente
-          </label>
-          <input
-            type="text"
-            placeholder="Es. Richieste prese 220V Schuko, pedana batteria..."
-            value={activePlot.generalNotes}
-            onChange={(e) =>
-              updateActivePlot((p) => ({ ...p, generalNotes: e.target.value }))
-            }
-            className="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-white"
-          />
+        <div
+          className={`${
+            isHeaderOpen ? "block" : "hidden print:block"
+          } border-t border-zinc-800/80 p-3.5 space-y-2.5`}
+        >
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            <div>
+              <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
+                Nome Configurazione
+              </label>
+              <input
+                type="text"
+                value={activePlot.name}
+                onChange={(e) =>
+                  updateActivePlot((p) => ({ ...p, name: e.target.value }))
+                }
+                className="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-1.5 text-xs sm:text-sm font-bold text-white"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
+                Contatto Referente Tecnico
+              </label>
+              <input
+                type="text"
+                placeholder="Nome e Telefono referente band"
+                value={activePlot.contact}
+                onChange={(e) =>
+                  updateActivePlot((p) => ({ ...p, contact: e.target.value }))
+                }
+                className="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-1.5 text-xs sm:text-sm text-white"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
+              Note Generali Palco & Corrente
+            </label>
+            <input
+              type="text"
+              placeholder="Es. Richieste prese 220V Schuko, pedana batteria..."
+              value={activePlot.generalNotes}
+              onChange={(e) =>
+                updateActivePlot((p) => ({ ...p, generalNotes: e.target.value }))
+              }
+              className="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-1.5 text-xs sm:text-sm text-white"
+            />
+          </div>
         </div>
       </div>
 
       {/* Selettore Schede: Mappa / Input / Aux */}
-      <div className="no-print grid grid-cols-3 gap-2">
+      <div className="no-print grid grid-cols-3 gap-1.5">
         <button
           onClick={() => setSubTab("map")}
-          className={`flex items-center justify-center gap-1.5 rounded-full py-2.5 text-xs font-black transition ${
+          className={`flex items-center justify-center gap-1.5 rounded-full py-2 text-xs font-black transition ${
             subTab === "map"
               ? "bg-emerald-400 text-zinc-950 shadow"
               : "bg-zinc-900 text-zinc-400 border border-zinc-800 hover:text-white"
@@ -378,7 +413,7 @@ export default function StagePlotBuilder() {
 
         <button
           onClick={() => setSubTab("inputs")}
-          className={`flex items-center justify-center gap-1.5 rounded-full py-2.5 text-xs font-black transition ${
+          className={`flex items-center justify-center gap-1.5 rounded-full py-2 text-xs font-black transition ${
             subTab === "inputs"
               ? "bg-emerald-400 text-zinc-950 shadow"
               : "bg-zinc-900 text-zinc-400 border border-zinc-800 hover:text-white"
@@ -390,7 +425,7 @@ export default function StagePlotBuilder() {
 
         <button
           onClick={() => setSubTab("aux")}
-          className={`flex items-center justify-center gap-1.5 rounded-full py-2.5 text-xs font-black transition ${
+          className={`flex items-center justify-center gap-1.5 rounded-full py-2 text-xs font-black transition ${
             subTab === "aux"
               ? "bg-emerald-400 text-zinc-950 shadow"
               : "bg-zinc-900 text-zinc-400 border border-zinc-800 hover:text-white"
@@ -401,9 +436,9 @@ export default function StagePlotBuilder() {
         </button>
       </div>
       {subTab === "map" && (
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-4 space-y-4">
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-3.5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-black text-white flex items-center gap-2">
+            <h3 className="text-xs sm:text-sm font-black text-white flex items-center gap-1.5">
               <LayoutGrid className="h-4 w-4 text-emerald-400" />
               <span>Pianta Palco ({activePlot.elements.length})</span>
             </h3>
@@ -411,32 +446,31 @@ export default function StagePlotBuilder() {
             <div className="no-print flex flex-wrap items-center gap-1.5">
               <button
                 onClick={() => handleAddElement("instrument")}
-                className="flex items-center gap-1 rounded-full bg-amber-300/20 hover:bg-amber-300/30 border border-amber-300/50 px-3 py-1.5 text-xs font-black text-amber-200 transition"
+                className="flex items-center gap-1 rounded-full bg-amber-300/20 hover:bg-amber-300/30 border border-amber-300/50 px-2.5 py-1 text-[11px] font-black text-amber-200 transition"
               >
-                <Plus className="h-3.5 w-3.5" /> Strumento / Voce
+                <Plus className="h-3 w-3" /> Strumento / Voce
               </button>
               <button
                 onClick={() => handleAddElement("wedge")}
-                className="flex items-center gap-1 rounded-full bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/40 px-3 py-1.5 text-xs font-bold text-sky-300 transition"
+                className="flex items-center gap-1 rounded-full bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/40 px-2.5 py-1 text-[11px] font-bold text-sky-300 transition"
               >
-                <Speaker className="h-3.5 w-3.5" /> + Spia
+                <Speaker className="h-3 w-3" /> + Spia
               </button>
               <button
                 onClick={() => handleAddElement("iem")}
-                className="flex items-center gap-1 rounded-full bg-violet-500/15 hover:bg-violet-500/25 border border-violet-400/40 px-3 py-1.5 text-xs font-bold text-violet-300 transition"
+                className="flex items-center gap-1 rounded-full bg-violet-500/15 hover:bg-violet-500/25 border border-violet-400/40 px-2.5 py-1 text-[11px] font-bold text-violet-300 transition"
               >
-                <Headphones className="h-3.5 w-3.5" /> + In-Ear
+                <Headphones className="h-3 w-3" /> + In-Ear
               </button>
               <button
                 onClick={() => handleAddElement("power")}
-                className="flex items-center gap-1 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 px-3 py-1.5 text-xs font-bold text-emerald-300 transition"
+                className="flex items-center gap-1 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 px-2.5 py-1 text-[11px] font-bold text-emerald-300 transition"
               >
-                <Zap className="h-3.5 w-3.5" /> 220V
+                <Zap className="h-3 w-3" /> 220V
               </button>
             </div>
           </div>
 
-          {/* Area Griglia Palco */}
           <div
             ref={stageRef}
             onPointerMove={handlePointerMove}
@@ -447,9 +481,9 @@ export default function StagePlotBuilder() {
                 "radial-gradient(rgba(255,255,255,0.09) 1px, transparent 1px)",
               backgroundSize: "20px 20px",
             }}
-            className="relative h-[380px] sm:h-[430px] w-full rounded-2xl border border-zinc-800 bg-zinc-950 overflow-hidden select-none touch-none"
+            className="relative h-[340px] sm:h-[420px] w-full rounded-2xl border border-zinc-800 bg-zinc-950 overflow-hidden select-none touch-none"
           >
-            <span className="absolute top-2.5 left-3 text-[10px] font-mono font-bold uppercase tracking-widest text-zinc-600">
+            <span className="absolute top-2 left-3 text-[10px] font-mono font-bold uppercase tracking-widest text-zinc-600">
               FONDO PALCO
             </span>
             <span className="absolute bottom-2 inset-x-0 text-center text-[10px] font-mono font-bold uppercase tracking-widest text-zinc-500">
@@ -489,9 +523,8 @@ export default function StagePlotBuilder() {
             })}
           </div>
 
-          {/* Barra Modifica Elemento Selezionato */}
           {selectedEl && (
-            <div className="no-print flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-700 bg-zinc-950 p-3">
+            <div className="no-print flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-700 bg-zinc-950 p-2.5">
               <div className="flex flex-wrap items-center gap-2 flex-1">
                 <input
                   type="text"
@@ -555,14 +588,13 @@ export default function StagePlotBuilder() {
 
               <button
                 onClick={() => handleDeleteElement(selectedEl.id)}
-                className="flex items-center gap-1 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 px-3 py-1.5 text-xs font-bold text-red-400"
+                className="flex items-center gap-1 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 px-2.5 py-1.5 text-xs font-bold text-red-400"
               >
                 <Trash2 className="h-3.5 w-3.5" /> Rimuovi
               </button>
             </div>
           )}
 
-          {/* Legenda Sotto la Pianta */}
           {activePlot.elements.length > 0 && (
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
               {activePlot.elements.map((el) => (
@@ -570,7 +602,7 @@ export default function StagePlotBuilder() {
                   key={el.id}
                   type="button"
                   onClick={() => setSelectedElId(el.id)}
-                  className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 text-left text-xs transition ${
+                  className={`flex items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left text-xs transition ${
                     selectedElId === el.id
                       ? "border-emerald-400 bg-zinc-800"
                       : "border-zinc-800 bg-zinc-950/70 hover:border-zinc-700"
@@ -719,7 +751,6 @@ export default function StagePlotBuilder() {
           )}
         </div>
       )}
-
       {subTab === "aux" && (
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-4 space-y-3">
           <div className="flex items-center justify-between">
@@ -843,4 +874,3 @@ export default function StagePlotBuilder() {
     </div>
   );
 }
-
