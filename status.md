@@ -1,41 +1,51 @@
-# GigVault PRO — Stato del Progetto (Aggiornato: 24 Dicembre 2026)
+# LiveCue PRO — Stato del Progetto (Aggiornato: 25 Dicembre 2026)
 
-## Panoramica
-**GigVault PRO** è una Progressive Web App (PWA) offline-first sviluppata in **Next.js 15 (App Router) + TypeScript + Tailwind CSS + Lucide Icons**, ospitata su GitHub e distribuita su **Vercel** (`gigvault-pro-live.vercel.app`).
-
----
-
-## Architettura e Menu Principale (5 Sezioni)
-1. **Setlist (Hub Unico Scaletta + Testi/Accordi + Click Live)** — `components/SetlistManager.tsx`
-   - **Gestione Scalette:** creazione, clonazione, eliminazione, riordino brani (`Su` / `Giù`), conteggio totale brani e minuti.
-   - **Click Rapido in Lista:** tasto BPM / STOP su ogni riga con lampeggio visivo sul battere `1` per lanciare il click al volo.
-   - **Scheda Brano Integrata (cliccando sul brano):**
-     - **Tasto `PLAY` / `STOP` Click** direttamente nella barra superiore del testo (pensato per il batterista che canta e legge il testo contemporaneamente, con stop automatico al cambio brano).
-     - **Auto-Scroll fluido** con velocità regolabili (`1x`, `2x`, `3x`, `4x`), zoom testo (`+` / `-`) e modalità **Tutto Schermo** per tablet/leggio digitale.
-     - **Editor Testo & Note Palco:** pulsanti rapidi per inserire sezioni strutturate (`[INTRO]`, `[STROFA]`, `[RITORNELLO]`, `[SPECIAL]`, `[ASSOLO]`, `[FINALE]` o personalizzate) e avvisi evidenziati (`# Nota palco`).
-   - **Stampa / PDF Scaletta:** pulsante flottante `PDF SCALETTA` ottimizzato per la stampa pulita da palco (`window.print()`).
-
-2. **Click & Tuner** — `components/MetronomeTuner.tsx`
-   - Metronomo di precisione basato su **Web Audio API** (`lib/audioEngine.ts`) con scelta timbro click, accenti e indicatore visivo beat.
-   - Accordatore cromatico integrato tramite microfono del dispositivo.
-
-3. **Stage Plot** — `components/StagePlotBuilder.tsx`
-   - Costruttore visuale della disposizione palco e scheda tecnica per fonici/service.
-
-4. **Pro GigSplit** — `components/GigSplitCalculator.tsx`
-   - Calcolatore rimborsi spese, cachet netto per musicista, trattenute/ritenute e ripartizione incassi serata.
-
-5. **Gear Vault** — `components/GearVault.tsx`
-   - Inventario strumentazione, numeri di serie, valore assicurativo e note manutenzione.
+## Informazioni Generali
+* **Nome App**: LiveCue PRO — Live Band & Stage Management Suite
+* **URL Produzione**: https://vercel.app
+* **Repository GitHub**: `andreadegra/gigvault-pro` (branch `main`)
+* **Stack Tecnologico**: Next.js (App Router), TypeScript, Tailwind CSS, Lucide React, Web Audio API, LocalStorage / IndexedDB (`lib/storage.ts`).
+* **Lingue Supportate**: Italiano (`IT`) e Inglese (`EN`) con switch istantaneo nell'header e su tutte le schede.
 
 ---
 
-## Persistenza Dati & Backup
-- **Storage Locale Offline-First** (`lib/storage.ts`): salvataggio automatico istantaneo nel browser senza necessità di connessione internet sul palco.
-- **Backup & Sync (JSON)** nella barra laterale/footer: esportazione via **Invia Mail** e ripristino tramite **Importa** file `.json`.
+## Moduli Completati e Funzionanti
+
+### 1. Identità Visiva & Home (`app/page.tsx`, `components/BrandLogo.tsx`, `app/layout.tsx`)
+* Logo personalizzato `LiveCueIcon` e schermata di avvio (`SplashScreen`).
+* Home dashboard con card interattive per l'accesso rapido a tutte le 5 sezioni.
+* Barra di navigazione superiore (desktop) e inferiore fissa (mobile).
+* Sistema di backup completo **Esporta / Invia JSON** e **Importa JSON** per trasferire scalette, stage plot e inventario tra dispositivi.
+
+### 2. Setlist & Testi Live (`components/SetlistManager.tsx`)
+* **Vista Scaletta Pulita**: elenco ordinato dei brani con durata totale calcolata in tempo reale, riordino (su/giù), modifica, eliminazione e gestione multi-scaletta (Nuova, Clona, Elimina) con fallback sicuro anti-crash.
+* **Editor Brano Dedicato (`+ Nuovo Brano`)**: inserimento di Titolo, Artista, Click BPM, Tempo (`4/4`, `3/4`, `6/8`, `5/4`, `7/8`), Tonalità, Durata e area testo ampia.
+* **Tag Rapidi Automatici**: pulsanti a un tocco per inserire sezioni (`[Intro]`, `[Strofa]`, `[Ritornello]`, `[Bridge]`, `[Solo]`, `[Finale]`), note inline (`[Nota: ...]`) e accordi (`[C]`, `[Am]`, `[G7]`, ecc.) con evidenziamento colorato.
+* **Schermata Live Palco**: apertura diretta toccando il brano, **Auto-Scroll calibrato lento (velocità 1–10)**, **Metronomo / Click per il batterista** con indicatore visivo dei battiti e navigazione rapida brano precedente/successivo.
+
+### 3. Metronomo & Accordatore (`components/StageTools.tsx`)
+* Metronomo preciso tramite Web Audio API (`lib/audioEngine.ts`), Tap Tempo e selezione timbro click.
+* Accordatore cromatico in tempo reale con rilevamento frequenza tramite microfono.
+* Traduzione completa `IT / EN`.
+
+### 4. Stage Plot & Input List (`components/StagePlotBuilder.tsx`)
+* Pianta palco interattiva drag-and-drop con icone strumenti, monitor, amplificatori e mixer.
+* Tabella Input List / Scheda Canali per il fonico ed esportazione PDF/stampa.
+* Traduzione completa `IT / EN`.
+
+### 5. Divisione Cachet / Gig Split (`components/GigSplitCalculator.tsx`)
+* Calcolo automatico di cachet lordo, rimborsi spese diretti, percentuale Cassa Band e quote individuali per musicista (con pesi `1x`, `0.75x`, `0.5x`, `2x`).
+* Copia riepilogo formattato pronto da incollare su WhatsApp.
+* Traduzione completa `IT / EN`.
+
+### 6. Gear Vault (`components/GearVault.tsx`)
+* Inventario completo della strumentazione con categoria, marca/modello, numero di serie, valore stimato e stato assicurativo/manutenzione.
+* Esportazione report per assicurazione o denuncia furto.
+* Traduzione completa `IT / EN`.
 
 ---
 
-## Prossimi Sviluppi Possibili
-- Test sul campo durante prove e live con tablet sul leggio.
-- Eventuali rifiniture su **Stage Plot** (esportazione scheda tecnica PDF) o **Pro GigSplit** (storico serate).
+## Prossimi Sviluppi Opzionali
+* Pulsante rapido per **rinominare** una scaletta esistente.
+* Trasposizione automatica di semitono (`+1 / -1`) degli accordi tra parentesi quadre `[...]` nella schermata Live.
+* Installazione come PWA (aggiunta icona su schermata Home iOS/Android con manifest dedicato).
