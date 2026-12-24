@@ -166,7 +166,7 @@ const DEFAULT_SETUPS: StageSetup[] = [
     monitors: [],
   },
 ];
-
+ },
 const DEFAULT_SETUPS: StageSetup[] = [
   {
     id: "setup-master",
