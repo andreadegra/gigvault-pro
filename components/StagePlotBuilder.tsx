@@ -12,7 +12,6 @@ import {
   Zap,
   User,
   Drum,
-  Guitar,
   Mic,
   Piano,
   Music,
@@ -59,6 +58,64 @@ export interface StageSetup {
   monitors: MonitorSend[];
 }
 
+function BassGuitarIcon({ className = "h-3.5 w-3.5" }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+    >
+      <path d="M19 3l2 2-2.5 2.5-2-2L19 3z" />
+      <path d="M16.5 5.5L11 11" />
+      <path d="M11 11c-1.5-.8-3.5-.5-4.8.8-1.8 1.8-2.2 4.8-.7 6.3 1.5 1.5 4.5 1.1 6.3-.7 1.3-1.3 1.6-3.3.8-4.8" />
+      <path d="M7.5 16.5l1.5-1.5" />
+      <circle cx="9.8" cy="14.2" r="0.8" fill="currentColor" />
+    </svg>
+  );
+}
+
+function AcousticGuitarIcon({ className = "h-3.5 w-3.5" }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+    >
+      <path d="M18.5 3.5l2 2-1.5 1.5-2-2 1.5-1.5z" />
+      <path d="M17 5l-4.5 4.5" />
+      <path d="M12.5 9.5c-1.2-.5-2.6-.2-3.5.7-.7.7-1 1.6-.9 2.5-1.1.1-2.1.6-2.9 1.4-1.6 1.6-1.7 4.1-.2 5.6 1.5 1.5 4 1.4 5.6-.2.8-.8 1.3-1.8 1.4-2.9.9.1 1.8-.2 2.5-.9.9-.9 1.2-2.3.7-3.5" />
+      <circle cx="9.5" cy="14.5" r="1.3" />
+    </svg>
+  );
+}
+
+function ElectricGuitarIcon({ className = "h-3.5 w-3.5" }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+    >
+      <path d="M19.5 3l1.5 1.5-2 2-1.5-1.5 2-2z" />
+      <path d="M17.5 5L12 10.5" />
+      <path d="M12 10.5l-1.5-1-2 2 1 1.5c-1.5.5-3 1.8-3.8 3.3-.8 1.5-.3 3.2 1 4.2 1.3 1 3.1.9 4.3-.3 1.2-1.2 1.8-2.7 2-4.2l1.5 1 2-2-1-1.5" />
+      <path d="M8.5 17.5l2-2" />
+    </svg>
+  );
+}
+
 function renderStageIcon(node: StageNode, className = "h-3.5 w-3.5") {
   if (node.role === "monitor") return <Volume2 className={className} />;
   if (node.role === "iem") return <Headphones className={className} />;
@@ -68,8 +125,14 @@ function renderStageIcon(node: StageNode, className = "h-3.5 w-3.5") {
   if (text.includes("batt") || text.includes("drum") || text.includes("perc")) {
     return <Drum className={className} />;
   }
-  if (text.includes("chit") || text.includes("bass") || text.includes("guitar")) {
-    return <Guitar className={className} />;
+  if (text.includes("bass")) {
+    return <BassGuitarIcon className={className} />;
+  }
+  if (text.includes("acust") || text.includes("class") || text.includes("acoustic") || text.includes("nylon")) {
+    return <AcousticGuitarIcon className={className} />;
+  }
+  if (text.includes("chit") || text.includes("elettr") || text.includes("guitar")) {
+    return <ElectricGuitarIcon className={className} />;
   }
   if (text.includes("voc") || text.includes("cor") || text.includes("cant") || text.includes("mic")) {
     return <Mic className={className} />;
@@ -82,6 +145,27 @@ function renderStageIcon(node: StageNode, className = "h-3.5 w-3.5") {
   }
   return <User className={className} />;
 }
+
+const DEFAULT_SETUPS: StageSetup[] = [
+  {
+    id: "setup-master",
+    name: "Setup Palco Principale",
+    techContact: "",
+    stageNotes: "",
+    nodes: [
+      { id: "n1", label: "Batteria", role: "musician", x: 50, y: 24 },
+      { id: "n2", label: "Basso", role: "musician", x: 25, y: 38 },
+      { id: "n3", label: "Chitarra Elettrica", role: "musician", x: 75, y: 38 },
+      { id: "n8", label: "Chitarra Acustica", role: "musician", x: 68, y: 55 },
+      { id: "n4", label: "Voce Lead", role: "musician", x: 50, y: 68 },
+      { id: "n5", label: "Spia Front", role: "monitor", x: 50, y: 84 },
+      { id: "n7", label: "IEM Batteria", role: "iem", x: 65, y: 24 },
+      { id: "n6", label: "220V", role: "power", x: 18, y: 22 },
+    ],
+    channels: [],
+    monitors: [],
+  },
+];
 
 const DEFAULT_SETUPS: StageSetup[] = [
   {
