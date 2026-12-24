@@ -446,13 +446,13 @@ export default function StagePlotBuilder() {
   };
 
   return (
-    <div className="space-y-4 pb-24 text-slate-900">
+    <div className="space-y-4 pb-24">
       {/* BARRA CONTROLLI SETUP */}
-      <div className="no-print flex items-center gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+      <div className="no-print flex items-center gap-2 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-3">
         <select
           value={activeSetup.id}
           onChange={(e) => setActiveId(e.target.value)}
-          className="min-w-0 flex-1 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs sm:text-sm font-bold text-slate-900 focus:border-blue-600 focus:outline-none"
+          className="min-w-0 flex-1 rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs sm:text-sm font-bold text-white"
         >
           {setups.map((s) => (
             <option key={s.id} value={s.id}>
@@ -463,70 +463,63 @@ export default function StagePlotBuilder() {
 
         <button
           onClick={handleCloneSetup}
-          className="shrink-0 flex items-center gap-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 border border-slate-300"
+          className="shrink-0 flex items-center gap-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 px-3 py-2 text-xs font-semibold text-zinc-200 border border-zinc-700"
         >
-          <Copy className="h-3.5 w-3.5 text-blue-600" /> Clona
+          <Copy className="h-3.5 w-3.5 text-blue-400" /> Clona
         </button>
 
         {setups.length > 1 && (
           <button
             onClick={handleDeleteSetup}
-            className="shrink-0 p-2 rounded-xl bg-slate-100 hover:bg-red-50 text-slate-500 hover:text-red-600 border border-slate-300"
+            className="shrink-0 p-2 rounded-xl bg-zinc-800 hover:bg-red-500/20 text-zinc-400 hover:text-red-400 border border-zinc-700"
           >
             <Trash2 className="h-4 w-4" />
           </button>
         )}
       </div>
-
       {/* INTESTAZIONE SCHEDA TECNICA */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3 shadow-sm">
+      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div>
-            <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">
-              Nome Configurazione
-            </label>
+            <label className="block text-[11px] text-zinc-400 mb-1">Nome Configurazione</label>
             <input
               type="text"
               value={activeSetup.name}
               onChange={(e) => updateCurrent({ name: e.target.value })}
-              className="w-full rounded-xl bg-slate-50 border border-slate-300 px-3 py-2 text-sm font-bold text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
+              className="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm font-bold text-white"
             />
           </div>
           <div>
-            <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">
-              Contatto Referente Tecnico
-            </label>
+            <label className="block text-[11px] text-zinc-400 mb-1">Contatto Referente Tecnico</label>
             <input
               type="text"
               placeholder="Nome e Telefono referente band"
               value={activeSetup.techContact}
               onChange={(e) => updateCurrent({ techContact: e.target.value })}
-              className="w-full rounded-xl bg-slate-50 border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
+              className="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-white"
             />
           </div>
         </div>
         <div>
-          <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">
-            Note Generali Palco & Corrente
-          </label>
+          <label className="block text-[11px] text-zinc-400 mb-1">Note Generali Palco & Corrente</label>
           <input
             type="text"
             placeholder="Es. Richieste prese 220V Schuko, pedana batteria..."
             value={activeSetup.stageNotes}
             onChange={(e) => updateCurrent({ stageNotes: e.target.value })}
-            className="w-full rounded-xl bg-slate-50 border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:border-blue-600 focus:bg-white focus:outline-none"
+            className="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-zinc-200"
           />
         </div>
       </div>
 
-      {/* BARRA DI NAVIGAZIONE A SCHEDE */}
-      <div className="no-print grid grid-cols-3 gap-1.5 rounded-2xl border border-slate-200 bg-slate-100 p-1.5">
+      {/* BARRA DI NAVIGAZIONE A SCHEDE (MAPPA / INPUT LIST / AUX LIST) */}
+      <div className="no-print grid grid-cols-3 gap-1.5 rounded-2xl border border-zinc-800 bg-zinc-900/80 p-1.5">
         <button
           onClick={() => setActiveTab("map")}
           className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 px-2 text-xs font-bold transition ${
             activeTab === "map"
-              ? "bg-white text-blue-700 shadow-sm border border-slate-200"
-              : "text-slate-600 hover:text-slate-900"
+              ? "bg-white text-zinc-950 shadow"
+              : "text-zinc-400 hover:text-white hover:bg-zinc-800/70"
           }`}
         >
           <MapPin className="h-3.5 w-3.5 shrink-0" />
@@ -537,8 +530,8 @@ export default function StagePlotBuilder() {
           onClick={() => setActiveTab("channels")}
           className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 px-2 text-xs font-bold transition ${
             activeTab === "channels"
-              ? "bg-white text-blue-700 shadow-sm border border-slate-200"
-              : "text-slate-600 hover:text-slate-900"
+              ? "bg-white text-zinc-950 shadow"
+              : "text-zinc-400 hover:text-white hover:bg-zinc-800/70"
           }`}
         >
           <ListOrdered className="h-3.5 w-3.5 shrink-0" />
@@ -549,60 +542,59 @@ export default function StagePlotBuilder() {
           onClick={() => setActiveTab("aux")}
           className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 px-2 text-xs font-bold transition ${
             activeTab === "aux"
-              ? "bg-white text-blue-700 shadow-sm border border-slate-200"
-              : "text-slate-600 hover:text-slate-900"
+              ? "bg-blue-600 text-white shadow"
+              : "text-zinc-400 hover:text-white hover:bg-zinc-800/70"
           }`}
         >
           <Volume2 className="h-3.5 w-3.5 shrink-0" />
           <span>Aux ({activeSetup.monitors.length})</span>
         </button>
       </div>
-
       {/* SEZIONE 1: PIANTA DEL PALCO */}
       <div
-        className={`rounded-2xl border border-slate-200 bg-white p-4 space-y-3 shadow-sm ${
+        className={`rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3 ${
           activeTab === "map" ? "block" : "hidden print:block"
         }`}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-            <SlidersHorizontal className="h-4 w-4 text-blue-600" />
+          <div className="flex items-center gap-2 text-sm font-bold text-white">
+            <SlidersHorizontal className="h-4 w-4 text-blue-400" />
             Pianta Palco ({activeSetup.nodes.length})
           </div>
 
           <div className="no-print flex flex-wrap items-center gap-1.5">
             <button
               onClick={() => setAddingMusician(!addingMusician)}
-              className="flex items-center gap-1 rounded-lg bg-slate-900 hover:bg-slate-800 px-2.5 py-1.5 text-xs font-bold text-white"
+              className="flex items-center gap-1 rounded-lg bg-white hover:bg-zinc-200 px-2.5 py-1.5 text-xs font-bold text-zinc-950"
             >
               <Plus className="h-3.5 w-3.5" /> Strumento / Voce
             </button>
 
             <button
               onClick={() => addStageElement("monitor")}
-              className="flex items-center gap-1 rounded-lg bg-sky-50 hover:bg-sky-100 border border-sky-200 px-2.5 py-1.5 text-xs font-semibold text-sky-700"
+              className="flex items-center gap-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 px-2.5 py-1.5 text-xs font-semibold text-sky-300"
             >
               <Volume2 className="h-3.5 w-3.5" /> + Spia
             </button>
 
             <button
               onClick={() => addStageElement("iem")}
-              className="flex items-center gap-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-2.5 py-1.5 text-xs font-semibold text-indigo-700"
+              className="flex items-center gap-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/35 px-2.5 py-1.5 text-xs font-semibold text-indigo-300"
             >
               <Headphones className="h-3.5 w-3.5" /> + In-Ear
             </button>
 
             <button
               onClick={() => addStageElement("power")}
-              className="flex items-center gap-1 rounded-lg bg-slate-100 hover:bg-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 border border-slate-300"
+              className="flex items-center gap-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 px-2.5 py-1.5 text-xs font-semibold text-emerald-400 border border-zinc-700"
             >
-              <Zap className="h-3.5 w-3.5 text-emerald-600" /> 220V
+              <Zap className="h-3.5 w-3.5" /> 220V
             </button>
 
             <button
               onClick={() => setExpandedStage(!expandedStage)}
               title="Allarga / Riduci area palco"
-              className="flex items-center gap-1 rounded-lg bg-slate-100 hover:bg-slate-200 px-2 py-1.5 text-xs text-slate-700 border border-slate-300"
+              className="flex items-center gap-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 px-2 py-1.5 text-xs text-zinc-300 border border-zinc-700"
             >
               {expandedStage ? (
                 <Minimize2 className="h-3.5 w-3.5" />
@@ -614,14 +606,14 @@ export default function StagePlotBuilder() {
         </div>
 
         {addingMusician && (
-          <div className="no-print flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 border border-blue-200 p-2.5 text-xs">
+          <div className="no-print flex flex-wrap items-center gap-2 rounded-xl bg-zinc-950 border border-zinc-700 p-2.5 text-xs">
             <select
               value={newCategory}
               onChange={(e) => {
                 const cat = e.target.value as Exclude<InstrumentIconType, "auto">;
                 setNewCategory(cat);
               }}
-              className="rounded-lg bg-white border border-slate-300 px-2.5 py-1.5 font-bold text-slate-800"
+              className="rounded-lg bg-zinc-900 border border-zinc-700 px-2.5 py-1.5 font-bold text-white"
             >
               {INSTRUMENT_CATEGORIES.map((cat) => (
                 <option key={cat.key} value={cat.key}>
@@ -638,50 +630,49 @@ export default function StagePlotBuilder() {
               value={newLabel}
               onChange={(e) => setNewLabel(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && confirmAddMusician()}
-              className="min-w-[160px] flex-1 rounded-lg bg-white border border-slate-300 px-2.5 py-1.5 text-slate-900"
+              className="min-w-[160px] flex-1 rounded-lg bg-zinc-900 border border-zinc-700 px-2.5 py-1.5 text-white"
             />
 
             <button
               onClick={confirmAddMusician}
-              className="rounded-lg bg-blue-600 hover:bg-blue-700 px-3 py-1.5 font-bold text-white"
+              className="rounded-lg bg-blue-600 hover:bg-blue-500 px-3 py-1.5 font-bold text-white"
             >
               Aggiungi al Palco
             </button>
 
             <button
               onClick={() => setAddingMusician(false)}
-              className="rounded-lg bg-white border border-slate-300 px-2.5 py-1.5 text-slate-600 hover:text-slate-900"
+              className="rounded-lg bg-zinc-800 px-2.5 py-1.5 text-zinc-400 hover:text-white"
             >
               Annulla
             </button>
           </div>
         )}
-
         <div
           ref={stageRef}
           onPointerMove={handlePointerMove}
           onPointerUp={() => setDraggingNodeId(null)}
           onPointerLeave={() => setDraggingNodeId(null)}
           style={{
-            backgroundImage: "radial-gradient(#cbd5e1 1px, transparent 1px)",
-            backgroundSize: "16px 16px",
+            backgroundImage: "radial-gradient(#27272a 1px, transparent 1px)",
+            backgroundSize: "18px 18px",
           }}
-          className={`relative w-full rounded-xl border-2 border-slate-300 bg-slate-50 overflow-hidden touch-none select-none transition-all ${
+          className={`relative w-full rounded-xl border border-zinc-700 bg-zinc-950 overflow-hidden touch-none select-none transition-all ${
             expandedStage ? "h-[480px] md:h-[600px]" : "h-72 md:h-96"
           }`}
         >
-          <span className="absolute top-2 left-3 rounded bg-white/90 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-widest text-slate-400 border border-slate-200">
+          <span className="absolute top-2 left-3 text-[10px] font-bold uppercase tracking-widest text-zinc-600">
             FONDO PALCO
           </span>
 
           {selectedNode && (
-            <span className="no-print absolute top-2 right-3 rounded-md bg-slate-900 px-2.5 py-0.5 text-[11px] font-bold text-white shadow">
+            <span className="no-print absolute top-2 right-3 rounded-md bg-zinc-900/95 border border-zinc-700 px-2 py-0.5 text-[11px] font-bold text-white shadow">
               {getNodeShortCode(selectedNode) && `[${getNodeShortCode(selectedNode)}] `}
               {selectedNode.label}
             </span>
           )}
 
-          <span className="absolute bottom-2 inset-x-0 text-center text-[10px] font-black uppercase tracking-widest text-slate-500">
+          <span className="absolute bottom-2 inset-x-0 text-center text-[10px] font-bold uppercase tracking-widest text-zinc-500">
             ▼ FRONTE PALCO / PUBBLICO ▼
           </span>
 
@@ -690,12 +681,12 @@ export default function StagePlotBuilder() {
             const isSelected = selectedNodeId === node.id;
             const styleByRole =
               node.role === "musician"
-                ? "bg-slate-900 text-white border-slate-700 font-bold"
+                ? "bg-zinc-100 text-zinc-950 border-white font-bold"
                 : node.role === "monitor"
-                ? "bg-sky-50 text-sky-800 border-sky-400 font-bold"
+                ? "bg-sky-500/20 text-sky-300 border-sky-400/70 font-bold"
                 : node.role === "iem"
-                ? "bg-indigo-50 text-indigo-800 border-indigo-400 font-bold"
-                : "bg-emerald-50 text-emerald-800 border-emerald-400 font-bold";
+                ? "bg-indigo-500/20 text-indigo-300 border-indigo-400/70 font-bold"
+                : "bg-emerald-500/20 text-emerald-300 border-emerald-400/70 font-bold";
 
             return (
               <div
@@ -706,7 +697,7 @@ export default function StagePlotBuilder() {
                   setSelectedNodeId(node.id);
                 }}
                 style={{ left: `${node.x}%`, top: `${node.y}%` }}
-                className={`absolute -translate-x-1/2 -translate-y-1/2 flex items-center justify-center gap-1 rounded-full border-2 px-2.5 py-1.5 text-[11px] shadow-md cursor-grab active:cursor-grabbing ${styleByRole} ${
+                className={`absolute -translate-x-1/2 -translate-y-1/2 flex items-center justify-center gap-1 rounded-full border-2 px-2.5 py-1.5 text-[11px] shadow-lg cursor-grab active:cursor-grabbing ${styleByRole} ${
                   isSelected ? "ring-2 ring-blue-500 scale-110 z-10" : ""
                 }`}
               >
@@ -718,8 +709,8 @@ export default function StagePlotBuilder() {
         </div>
 
         {selectedNode && selectedNode.role === "musician" && (
-          <div className="no-print flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 border border-slate-200 p-2 text-[11px]">
-            <span className="text-slate-600 font-semibold">Modifica selezionato:</span>
+          <div className="no-print flex flex-wrap items-center gap-2 rounded-xl bg-zinc-950 border border-zinc-800 p-2 text-[11px]">
+            <span className="text-zinc-400 font-semibold">Modifica selezionato:</span>
             <select
               value={resolveInstrumentType(selectedNode)}
               onChange={(e) =>
@@ -727,7 +718,7 @@ export default function StagePlotBuilder() {
                   icon: e.target.value as Exclude<InstrumentIconType, "auto">,
                 })
               }
-              className="rounded-lg bg-white border border-slate-300 px-2 py-1 font-bold text-slate-800"
+              className="rounded-lg bg-zinc-900 border border-zinc-700 px-2 py-1 font-bold text-white"
             >
               {INSTRUMENT_CATEGORIES.map((cat) => (
                 <option key={cat.key} value={cat.key}>
@@ -739,11 +730,10 @@ export default function StagePlotBuilder() {
               type="text"
               value={selectedNode.label}
               onChange={(e) => updateNode(selectedNode.id, { label: e.target.value })}
-              className="min-w-[140px] flex-1 rounded-lg bg-white border border-slate-300 px-2.5 py-1 font-semibold text-slate-900"
+              className="min-w-[140px] flex-1 rounded-lg bg-zinc-900 border border-zinc-700 px-2.5 py-1 font-semibold text-white"
             />
           </div>
         )}
-
         {activeSetup.nodes.length > 0 && (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-1.5 pt-1">
             {activeSetup.nodes.map((node) => {
@@ -751,12 +741,12 @@ export default function StagePlotBuilder() {
               const isSelected = selectedNodeId === node.id;
               const badgeColor =
                 node.role === "musician"
-                  ? "bg-slate-900 text-white"
+                  ? "bg-zinc-100 text-zinc-950"
                   : node.role === "monitor"
-                  ? "bg-sky-100 text-sky-800 border border-sky-300"
+                  ? "bg-sky-500/20 text-sky-300 border border-sky-500/40"
                   : node.role === "iem"
-                  ? "bg-indigo-100 text-indigo-800 border border-indigo-300"
-                  : "bg-emerald-100 text-emerald-800 border border-emerald-300";
+                  ? "bg-indigo-500/20 text-indigo-300 border border-indigo-500/40"
+                  : "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40";
 
               return (
                 <div
@@ -764,8 +754,8 @@ export default function StagePlotBuilder() {
                   onClick={() => setSelectedNodeId(node.id)}
                   className={`flex items-center justify-between gap-1.5 rounded-lg border px-2 py-1 text-[11px] cursor-pointer ${
                     isSelected
-                      ? "bg-blue-50/70 border-blue-400"
-                      : "bg-slate-50 border-slate-200 hover:bg-slate-100"
+                      ? "bg-zinc-900 border-blue-500/60"
+                      : "bg-zinc-950 border-zinc-800"
                   }`}
                 >
                   <div className="flex items-center gap-1.5 min-w-0">
@@ -775,7 +765,7 @@ export default function StagePlotBuilder() {
                       {renderStageIcon(node, "h-3.5 w-3.5")}
                       {shortCode && <span>{shortCode}</span>}
                     </span>
-                    <span className="truncate font-semibold text-slate-800">
+                    <span className="truncate font-semibold text-zinc-200">
                       {node.label}
                     </span>
                   </div>
@@ -784,7 +774,7 @@ export default function StagePlotBuilder() {
                       e.stopPropagation();
                       removeNode(node.id);
                     }}
-                    className="no-print shrink-0 text-slate-400 hover:text-red-600 px-1 font-bold"
+                    className="no-print shrink-0 text-zinc-500 hover:text-red-400 px-1"
                   >
                     ×
                   </button>
@@ -794,27 +784,26 @@ export default function StagePlotBuilder() {
           </div>
         )}
       </div>
-
       {/* SEZIONE 2: CHANNEL INPUT LIST */}
       <div
-        className={`rounded-2xl border border-slate-200 bg-white p-4 space-y-3 shadow-sm ${
+        className={`rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3 ${
           activeTab === "channels" ? "block" : "hidden print:block"
         }`}
       >
         <div className="flex items-center justify-between">
-          <h3 className="text-sm font-bold text-slate-900">
+          <h3 className="text-sm font-bold text-white">
             Channel Input List ({activeSetup.channels.length} Canali)
           </h3>
           <button
             onClick={addChannel}
-            className="no-print flex items-center gap-1 rounded-lg bg-slate-900 hover:bg-slate-800 px-3 py-1.5 text-xs font-bold text-white"
+            className="no-print flex items-center gap-1 rounded-lg bg-white hover:bg-zinc-200 px-3 py-1.5 text-xs font-bold text-zinc-950"
           >
             <Plus className="h-3.5 w-3.5" /> Aggiungi Canale
           </button>
         </div>
 
         {activeSetup.channels.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-5 text-center text-xs text-slate-500">
+          <div className="rounded-xl border border-dashed border-zinc-800 bg-zinc-950/60 p-5 text-center text-xs text-zinc-500">
             Input List vuota. Aggiungi i canali qui e gestisci i volumi nella scheda Aux.
           </div>
         ) : (
@@ -823,10 +812,10 @@ export default function StagePlotBuilder() {
               {activeSetup.channels.map((ch) => (
                 <div
                   key={ch.id}
-                  className="rounded-xl bg-slate-50 border border-slate-200 p-2.5 space-y-2 text-xs"
+                  className="rounded-xl bg-zinc-950 border border-zinc-800 p-2.5 space-y-2 text-xs"
                 >
                   <div className="flex items-center gap-2">
-                    <span className="w-8 shrink-0 text-center rounded-md bg-slate-900 py-1 font-mono font-bold text-white">
+                    <span className="w-8 shrink-0 text-center rounded bg-zinc-800 py-1 font-mono font-bold text-zinc-200 border border-zinc-700">
                       {ch.channelNum}
                     </span>
                     <input
@@ -834,20 +823,20 @@ export default function StagePlotBuilder() {
                       placeholder="Strumento (es. Cassa, Voce...)"
                       value={ch.source}
                       onChange={(e) => updateChannel(ch.id, { source: e.target.value })}
-                      className="min-w-0 flex-1 rounded-lg bg-white border border-slate-300 px-2.5 py-1.5 font-semibold text-slate-900"
+                      className="min-w-0 flex-1 rounded-lg bg-zinc-900 border border-zinc-700 px-2.5 py-1.5 font-semibold text-white"
                     />
-                    <label className="flex items-center gap-1 shrink-0 text-[11px] font-semibold text-slate-600">
+                    <label className="flex items-center gap-1 shrink-0 text-[11px] text-zinc-400">
                       <input
                         type="checkbox"
                         checked={ch.phantom48v}
                         onChange={(e) => updateChannel(ch.id, { phantom48v: e.target.checked })}
-                        className="h-4 w-4 accent-blue-600"
+                        className="h-4 w-4 accent-blue-500"
                       />
                       48V
                     </label>
                     <button
                       onClick={() => removeChannel(ch.id)}
-                      className="p-1 text-slate-400 hover:text-red-600"
+                      className="p-1 text-zinc-500 hover:text-red-400"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -859,25 +848,24 @@ export default function StagePlotBuilder() {
                       placeholder="Mic / DI (es. SM57)"
                       value={ch.micOrDi}
                       onChange={(e) => updateChannel(ch.id, { micOrDi: e.target.value })}
-                      className="rounded-lg bg-white border border-slate-200 px-2.5 py-1 text-[11px] text-slate-800"
+                      className="rounded-lg bg-zinc-900 border border-zinc-800 px-2.5 py-1 text-[11px] text-zinc-200"
                     />
                     <input
                       type="text"
                       placeholder="Note / Asta"
                       value={ch.notes}
                       onChange={(e) => updateChannel(ch.id, { notes: e.target.value })}
-                      className="rounded-lg bg-white border border-slate-200 px-2.5 py-1 text-[11px] text-slate-700"
+                      className="rounded-lg bg-zinc-900 border border-zinc-800 px-2.5 py-1 text-[11px] text-zinc-300"
                     />
                   </div>
                 </div>
               ))}
             </div>
-
             <div className="hidden md:block print:block overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-slate-600">
-                    <th className="py-2 pl-2 pr-2 w-12">CH</th>
+                  <tr className="border-b border-zinc-800 text-zinc-400">
+                    <th className="py-2 pr-2 w-12">CH</th>
                     <th className="py-2 px-2">Strumento / Sorgente</th>
                     <th className="py-2 px-2">Microfono / DI</th>
                     <th className="py-2 px-2 text-center w-16">+48V</th>
@@ -885,10 +873,10 @@ export default function StagePlotBuilder() {
                     <th className="py-2 pl-2 w-8 no-print"></th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200">
+                <tbody className="divide-y divide-zinc-800/70">
                   {activeSetup.channels.map((ch) => (
-                    <tr key={ch.id} className="hover:bg-slate-50/80">
-                      <td className="py-2 pl-2 pr-2 font-mono font-bold text-slate-900">
+                    <tr key={ch.id}>
+                      <td className="py-2 pr-2 font-mono font-bold text-zinc-300">
                         {ch.channelNum}
                       </td>
                       <td className="py-1.5 px-1">
@@ -897,7 +885,7 @@ export default function StagePlotBuilder() {
                           placeholder="es. Cassa, Voce..."
                           value={ch.source}
                           onChange={(e) => updateChannel(ch.id, { source: e.target.value })}
-                          className="w-full rounded-lg bg-white border border-slate-200 px-2.5 py-1.5 font-medium text-slate-900 focus:border-blue-500 focus:outline-none"
+                          className="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-2.5 py-1.5 text-white"
                         />
                       </td>
                       <td className="py-1.5 px-1">
@@ -906,7 +894,7 @@ export default function StagePlotBuilder() {
                           placeholder="es. SM57, DI..."
                           value={ch.micOrDi}
                           onChange={(e) => updateChannel(ch.id, { micOrDi: e.target.value })}
-                          className="w-full rounded-lg bg-white border border-slate-200 px-2.5 py-1.5 text-slate-800 focus:border-blue-500 focus:outline-none"
+                          className="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-2.5 py-1.5 text-zinc-200"
                         />
                       </td>
                       <td className="py-1.5 px-1 text-center">
@@ -914,7 +902,7 @@ export default function StagePlotBuilder() {
                           type="checkbox"
                           checked={ch.phantom48v}
                           onChange={(e) => updateChannel(ch.id, { phantom48v: e.target.checked })}
-                          className="h-4 w-4 accent-blue-600"
+                          className="h-4 w-4 accent-blue-500"
                         />
                       </td>
                       <td className="py-1.5 px-1">
@@ -923,13 +911,13 @@ export default function StagePlotBuilder() {
                           placeholder="Note..."
                           value={ch.notes}
                           onChange={(e) => updateChannel(ch.id, { notes: e.target.value })}
-                          className="w-full rounded-lg bg-white border border-slate-200 px-2.5 py-1.5 text-slate-700 focus:border-blue-500 focus:outline-none"
+                          className="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-2.5 py-1.5 text-zinc-300"
                         />
                       </td>
                       <td className="py-1.5 pl-1 no-print">
                         <button
                           onClick={() => removeChannel(ch.id)}
-                          className="p-1 text-slate-400 hover:text-red-600"
+                          className="p-1 text-zinc-500 hover:text-red-400"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -942,32 +930,31 @@ export default function StagePlotBuilder() {
           </>
         )}
       </div>
-
       {/* SEZIONE 3: AUX LIST */}
       <div
-        className={`rounded-2xl border border-slate-200 bg-white p-4 space-y-3 shadow-sm ${
+        className={`rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3 ${
           activeTab === "aux" ? "block" : "hidden print:block"
         }`}
       >
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="text-sm font-bold text-slate-900">
+            <h3 className="text-sm font-bold text-white">
               Aux List & Volumi Spie ({activeSetup.monitors.length})
             </h3>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-[11px] text-zinc-400">
               Tocca una linea Aux per regolare i volumi (solo quelli &gt; 0% vanno nel PDF)
             </p>
           </div>
           <button
             onClick={addMonitor}
-            className="no-print flex items-center gap-1 rounded-lg bg-blue-600 hover:bg-blue-700 px-3 py-1.5 text-xs font-bold text-white"
+            className="no-print flex items-center gap-1 rounded-lg bg-blue-600 hover:bg-blue-500 px-3 py-1.5 text-xs font-bold text-white"
           >
             <Plus className="h-3.5 w-3.5" /> Aggiungi AUX
           </button>
         </div>
 
         {activeSetup.monitors.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-5 text-center text-xs text-slate-500">
+          <div className="rounded-xl border border-dashed border-zinc-800 bg-zinc-950/60 p-5 text-center text-xs text-zinc-500">
             Nessuna linea Aux configurata. Tocca &quot;+ Aggiungi AUX&quot;.
           </div>
         ) : (
@@ -991,14 +978,13 @@ export default function StagePlotBuilder() {
                   ch.source.toLowerCase().includes(query) ||
                   String(ch.channelNum) === query
               );
-
               return (
                 <div
                   key={mon.id}
-                  className="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-2.5 text-xs"
+                  className="rounded-xl bg-zinc-950 border border-zinc-800 p-3 space-y-2.5 text-xs"
                 >
                   <div className="flex items-center gap-2">
-                    <span className="shrink-0 rounded-lg bg-blue-600 px-2.5 py-1.5 font-mono font-bold text-white">
+                    <span className="shrink-0 rounded-lg bg-blue-500/15 border border-blue-500/40 px-2.5 py-1.5 font-mono font-bold text-blue-400">
                       {mon.auxName}
                     </span>
 
@@ -1007,7 +993,7 @@ export default function StagePlotBuilder() {
                       onChange={(e) =>
                         updateMonitor(mon.id, { targetNodeLabel: e.target.value })
                       }
-                      className="min-w-0 flex-1 rounded-lg bg-white border border-slate-300 px-2.5 py-1.5 font-bold text-slate-900"
+                      className="min-w-0 flex-1 rounded-lg bg-zinc-900 border border-zinc-700 px-2.5 py-1.5 font-bold text-white"
                     >
                       <option value="">-- Assegna Spia / IEM --</option>
                       {!existsOnStage && targetValue && (
@@ -1022,7 +1008,7 @@ export default function StagePlotBuilder() {
 
                     <button
                       onClick={() => toggleAuxOpen(mon.id)}
-                      className="no-print shrink-0 flex items-center gap-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 px-2.5 py-1.5 text-[11px] font-semibold text-blue-700"
+                      className="no-print shrink-0 flex items-center gap-1 rounded-lg bg-zinc-900 border border-zinc-700 px-2.5 py-1.5 text-[11px] font-semibold text-zinc-200 hover:border-blue-500/50"
                     >
                       <span>Volumi ({activeChannels.length})</span>
                       {isOpen ? (
@@ -1034,7 +1020,7 @@ export default function StagePlotBuilder() {
 
                     <button
                       onClick={() => removeMonitor(mon.id)}
-                      className="no-print shrink-0 p-1.5 text-slate-400 hover:text-red-600"
+                      className="no-print shrink-0 p-1.5 text-zinc-500 hover:text-red-400"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -1045,7 +1031,7 @@ export default function StagePlotBuilder() {
                       {activeChannels.map((ch) => (
                         <span
                           key={ch.id}
-                          className="rounded-md bg-blue-50 border border-blue-200 px-2 py-0.5 text-[11px] font-medium text-blue-900"
+                          className="rounded-md bg-blue-500/10 border border-blue-500/30 px-2 py-0.5 text-[11px] font-medium text-blue-300"
                         >
                           {ch.source}: <strong>{vols[ch.id]}%</strong>
                         </span>
@@ -1054,10 +1040,10 @@ export default function StagePlotBuilder() {
                   )}
 
                   {isOpen && (
-                    <div className="no-print pt-2 border-t border-slate-200 space-y-2.5">
+                    <div className="no-print pt-2 border-t border-zinc-800/80 space-y-2.5">
                       {namedChannels.length > 6 && (
                         <div className="relative">
-                          <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-2" />
+                          <Search className="h-3.5 w-3.5 text-zinc-500 absolute left-2.5 top-2" />
                           <input
                             type="text"
                             placeholder="Filtra tra i canali (es. Voce, Cassa, 12)..."
@@ -1065,13 +1051,13 @@ export default function StagePlotBuilder() {
                             onChange={(e) =>
                               setAuxSearch({ ...auxSearch, [mon.id]: e.target.value })
                             }
-                            className="w-full rounded-lg bg-white border border-slate-300 pl-8 pr-3 py-1.5 text-xs text-slate-900"
+                            className="w-full rounded-lg bg-zinc-900 border border-zinc-800 pl-8 pr-3 py-1.5 text-xs text-white"
                           />
                         </div>
                       )}
 
                       {filteredChannels.length === 0 ? (
-                        <p className="text-[11px] text-slate-500 italic">
+                        <p className="text-[11px] text-zinc-500 italic">
                           Nessuno strumento trovato. Inserisci prima i canali nella scheda Input.
                         </p>
                       ) : (
@@ -1084,20 +1070,20 @@ export default function StagePlotBuilder() {
                                 key={ch.id}
                                 className={`rounded-lg border px-2.5 py-1.5 ${
                                   isActive
-                                    ? "bg-white border-blue-400 shadow-xs"
-                                    : "bg-slate-100/70 border-slate-200 opacity-75"
+                                    ? "bg-zinc-900 border-blue-500/40"
+                                    : "bg-zinc-900/40 border-zinc-800/80 opacity-75"
                                 }`}
                               >
                                 <div className="flex items-center justify-between gap-1 text-[11px] mb-1">
-                                  <span className="truncate font-semibold text-slate-800">
-                                    <span className="text-slate-400 font-mono mr-1">
+                                  <span className="truncate font-semibold text-zinc-200">
+                                    <span className="text-zinc-500 font-mono mr-1">
                                       {ch.channelNum}.
                                     </span>
                                     {ch.source}
                                   </span>
                                   <span
                                     className={`shrink-0 font-mono text-[10px] font-bold ${
-                                      isActive ? "text-blue-600" : "text-slate-400"
+                                      isActive ? "text-blue-400" : "text-zinc-600"
                                     }`}
                                   >
                                     {val === 0 ? "OFF" : `${val}%`}
@@ -1117,7 +1103,7 @@ export default function StagePlotBuilder() {
                                       Number(e.target.value)
                                     )
                                   }
-                                  className="block w-full accent-blue-600 cursor-pointer h-1.5 bg-slate-200 rounded-lg"
+                                  className="block w-full accent-blue-500 cursor-pointer h-1.5 bg-zinc-800 rounded-lg"
                                 />
                               </div>
                             );
@@ -1132,7 +1118,7 @@ export default function StagePlotBuilder() {
                     placeholder="Note linea (es. Click, Riverbero voce...)"
                     value={mon.notes || ""}
                     onChange={(e) => updateMonitor(mon.id, { notes: e.target.value })}
-                    className="w-full rounded-lg bg-white border border-slate-200 px-2.5 py-1.5 text-[11px] text-slate-700"
+                    className="w-full rounded-lg bg-zinc-900/70 border border-zinc-800 px-2.5 py-1.5 text-[11px] text-zinc-300"
                   />
                 </div>
               );
@@ -1144,12 +1130,11 @@ export default function StagePlotBuilder() {
       {/* PULSANTE FLOTTANTE PDF FONICO */}
       <button
         onClick={() => window.print()}
-        className="no-print fixed bottom-20 right-4 md:bottom-6 md:right-6 z-40 flex items-center gap-2 rounded-full bg-slate-900 hover:bg-slate-800 active:scale-95 px-4 py-3 text-xs font-bold text-white shadow-lg border border-slate-700 transition"
+        className="no-print fixed bottom-20 right-4 md:bottom-6 md:right-6 z-40 flex items-center gap-2 rounded-full bg-white hover:bg-zinc-100 active:scale-95 px-4 py-3 text-xs font-extrabold text-zinc-950 shadow-xl shadow-black/70 border border-zinc-300 transition"
       >
-        <Printer className="h-4 w-4 text-blue-400" />
+        <Printer className="h-4 w-4 text-blue-600" />
         <span>PDF FONICO</span>
       </button>
     </div>
   );
 }
-
