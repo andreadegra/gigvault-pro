@@ -10,8 +10,6 @@ import {
   ArrowDown,
   ChevronRight,
   ChevronLeft,
-  Maximize2,
-  Minimize2,
   Edit3,
   Check,
   X,
@@ -74,8 +72,6 @@ const QUICK_CHORDS = [
 
 const TEXTS = {
   it: {
-    intro:
-      "Tocca un brano in scaletta per aprire subito testo, accordi e metronomo. Usa la Modalità Palco a schermo intero.",
     newSetlist: "Nuova",
     cloneSetlist: "Clona",
     promptNewSetlist: "Nome nuova scaletta:",
@@ -83,43 +79,38 @@ const TEXTS = {
     confirmDeleteSetlist: "Eliminare la scaletta",
     tracksCount: "brani",
     totalTime: "Totale",
-    btnStageMode: "Modalità Palco",
-    btnExitStage: "Esci dal Palco",
-    editTrackTitle: "Modifica Brano & Spartito",
-    addTrackTitle: "Aggiungi Brano alla Scaletta",
+    btnNewSong: "Nuovo Brano",
+    editTrackTitle: "Modifica Brano",
+    addTrackTitle: "Nuovo Brano",
     phTitle: "Titolo brano *",
     phArtist: "Artista / Autore",
     phKey: "Tonalità (es. Am)",
     lblDuration: "Durata:",
     quickSectionsLbl: "Sezioni:",
     quickChordsLbl: "Accordi:",
-    btnAddNote: "+ Nota inline",
-    promptInlineNote: "Inserisci nota da mostrare sul testo (es. Stop batteria):",
+    btnAddNote: "+ Nota",
+    promptInlineNote: "Nota da inserire nel testo (es. Stop batteria):",
     phLyrics:
-      "Scrivi o incolla qui testo, accordi tra parentesi quadre [Am] [G] e sezioni [Ritornello]...",
+      "Scrivi o incolla qui il testo e usa i tasti sopra per inserire sezioni [Ritornello], accordi [Am] e note...",
     btnCancel: "Annulla",
-    btnSaveChanges: "Salva Modifiche",
-    btnAddToSetlist: "Aggiungi alla Scaletta",
-    emptySetlistTitle: "Questa scaletta è ancora vuota",
+    btnSaveSong: "Salva Brano",
+    emptySetlistTitle: "Nessun brano in scaletta",
     emptySetlistSub:
-      "Usa il modulo qui sopra per inserire il primo brano con BPM, durata, accordi e testo.",
+      "Premi '+ Nuovo Brano' per inserire testo, accordi, click BPM, tonalità e durata.",
     upBtn: "Sposta su",
     downBtn: "Sposta giù",
     editBtn: "Modifica",
     deleteBtn: "Elimina",
-    closeSheetBtn: "Chiudi Testo",
-    liveDeckLabel: "SPARTITO LIVE",
-    stopBtn: "STOP",
+    closeLiveBtn: "Scaletta",
+    stopBtn: "STOP CLICK",
     clickBtn: "CLICK",
     prevBtn: "Prec",
     nextBtn: "Succ",
     scrollLabel: "Scroll",
     noLyricsMsg:
-      "Nessun testo inserito per questo brano. Premi 'Modifica' per scrivere testo, accordi e sezioni.",
+      "Nessun testo inserito per questo brano. Premi 'Modifica' per aggiungerlo.",
   },
   en: {
-    intro:
-      "Tap any song in the setlist to open lyrics, chords and metronome right away. Use Stage Mode for full-screen view.",
     newSetlist: "New",
     cloneSetlist: "Clone",
     promptNewSetlist: "New setlist name:",
@@ -127,39 +118,36 @@ const TEXTS = {
     confirmDeleteSetlist: "Delete setlist",
     tracksCount: "songs",
     totalTime: "Total",
-    btnStageMode: "Stage Mode",
-    btnExitStage: "Exit Stage",
-    editTrackTitle: "Edit Song & Lead Sheet",
-    addTrackTitle: "Add Song to Setlist",
+    btnNewSong: "New Song",
+    editTrackTitle: "Edit Song",
+    addTrackTitle: "New Song",
     phTitle: "Song title *",
     phArtist: "Artist / Composer",
     phKey: "Key (e.g. Am)",
     lblDuration: "Duration:",
     quickSectionsLbl: "Sections:",
     quickChordsLbl: "Chords:",
-    btnAddNote: "+ Inline Note",
-    promptInlineNote: "Enter inline note to display on sheet (e.g. Drum stop):",
+    btnAddNote: "+ Note",
+    promptInlineNote: "Inline note to insert in lyrics (e.g. Drum stop):",
     phLyrics:
-      "Type or paste lyrics, chords in brackets [Am] [G] and sections [Chorus]...",
+      "Type or paste lyrics and tap tags above to insert sections [Chorus], chords [Am] and notes...",
     btnCancel: "Cancel",
-    btnSaveChanges: "Save Changes",
-    btnAddToSetlist: "Add to Setlist",
-    emptySetlistTitle: "This setlist is still empty",
+    btnSaveSong: "Save Song",
+    emptySetlistTitle: "No songs in this setlist",
     emptySetlistSub:
-      "Use the form above to add your first song with BPM, duration, chords and lyrics.",
+      "Tap '+ New Song' to add lyrics, chords, click BPM, key and duration.",
     upBtn: "Move up",
     downBtn: "Move down",
     editBtn: "Edit",
     deleteBtn: "Delete",
-    closeSheetBtn: "Close Sheet",
-    liveDeckLabel: "LIVE SHEET",
-    stopBtn: "STOP",
+    closeLiveBtn: "Setlist",
+    stopBtn: "STOP CLICK",
     clickBtn: "CLICK",
     prevBtn: "Prev",
     nextBtn: "Next",
     scrollLabel: "Scroll",
     noLyricsMsg:
-      "No lyrics added for this song yet. Tap 'Edit' to add lyrics, chords and sections.",
+      "No lyrics added for this song yet. Tap 'Edit' to add them.",
   },
 };
 interface Props {
@@ -177,9 +165,9 @@ export default function SetlistManager({
   const [setlists, setSetlists] = useState<Setlist[]>(DEFAULT_SETLISTS);
   const [isLoaded, setIsLoaded] = useState(false);
 
+  // Vista attiva: "list" (scaletta pulita), "editor" (inserimento/modifica), "live" (testo + scroll + click)
+  const [viewMode, setViewMode] = useState<"list" | "editor" | "live">("list");
   const [selectedSongId, setSelectedSongId] = useState<string>("");
-  const [isSheetOpen, setIsSheetOpen] = useState<boolean>(false);
-  const [isStageMode, setIsStageMode] = useState<boolean>(false);
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentBeat, setCurrentBeat] = useState(0);
@@ -206,20 +194,31 @@ export default function SetlistManager({
   const timerIDRef = useRef<number | null>(null);
 
   useEffect(() => {
-    loadStoreData<Setlist[]>("setlists", DEFAULT_SETLISTS).then((saved) => {
-      if (saved && saved.length > 0) {
-        setSetlists(saved);
-        const found =
-          saved.find((s) => s.id === activeSetlistId) || saved[0];
-        if (found) {
-          onChangeSetlistId(found.id);
-          if (found.songs.length > 0) {
-            setSelectedSongId(found.songs[0].id);
+    loadStoreData<Setlist[]>("setlists", DEFAULT_SETLISTS)
+      .then((saved) => {
+        if (Array.isArray(saved) && saved.length > 0) {
+          const valid = saved
+            .filter((s) => s && typeof s.id === "string")
+            .map((s) => ({
+              ...s,
+              name: s.name || "Scaletta",
+              songs: Array.isArray(s.songs) ? s.songs : [],
+            }));
+          if (valid.length > 0) {
+            setSetlists(valid);
+            const found =
+              valid.find((s) => s.id === activeSetlistId) || valid[0];
+            if (found) {
+              onChangeSetlistId(found.id);
+              if (found.songs.length > 0) {
+                setSelectedSongId(found.songs[0].id);
+              }
+            }
           }
         }
-      }
-      setIsLoaded(true);
-    });
+      })
+      .catch(() => setSetlists(DEFAULT_SETLISTS))
+      .finally(() => setIsLoaded(true));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -288,8 +287,8 @@ export default function SetlistManager({
   }, [isPlaying, activeSong, scheduler]);
   useEffect(() => {
     if (!autoScroll || !lyricsContainerRef.current) return;
-    // Calibrato lento: a velocità 1 avanza di 1px ogni ~140ms (dolcissimo), a 10 ogni ~14ms
-    const stepMs = Math.max(14, Math.round(150 - scrollSpeed * 13.5));
+    // Velocità 1 = 1px ogni 160ms (lentissimo), Velocità 10 = 1px ogni 16ms
+    const stepMs = Math.max(16, Math.round(176 - scrollSpeed * 16));
     const interval = window.setInterval(() => {
       if (lyricsContainerRef.current) {
         lyricsContainerRef.current.scrollTop += 1;
@@ -327,7 +326,9 @@ export default function SetlistManager({
     }, 10);
   };
 
-  const resetForm = () => {
+  const openNewSongEditor = () => {
+    setIsPlaying(false);
+    setAutoScroll(false);
     setEditingSongId(null);
     setFormTitle("");
     setFormArtist("");
@@ -337,9 +338,12 @@ export default function SetlistManager({
     setFormDurationMin("3");
     setFormDurationSec("30");
     setFormLyrics("");
+    setViewMode("editor");
   };
 
-  const handleEditSong = (song: SongItem) => {
+  const openEditSongEditor = (song: SongItem) => {
+    setIsPlaying(false);
+    setAutoScroll(false);
     setEditingSongId(song.id);
     setFormTitle(song.title);
     setFormArtist(song.artist || "");
@@ -351,7 +355,7 @@ export default function SetlistManager({
     setFormDurationMin(String(mins));
     setFormDurationSec(String(secs));
     setFormLyrics(song.lyrics || "");
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    setViewMode("editor");
   };
 
   const handleSaveSong = (e: React.FormEvent) => {
@@ -387,10 +391,7 @@ export default function SetlistManager({
     );
 
     setSelectedSongId(songData.id);
-    if (songData.lyrics?.trim()) {
-      setIsSheetOpen(true);
-    }
-    resetForm();
+    setViewMode("list");
   };
 
   const moveSong = (index: number, direction: -1 | 1) => {
@@ -416,7 +417,7 @@ export default function SetlistManager({
     );
     if (selectedSongId === id) {
       setIsPlaying(false);
-      setIsSheetOpen(false);
+      setViewMode("list");
     }
   };
 
@@ -424,7 +425,6 @@ export default function SetlistManager({
     if (songs.length === 0) return;
     const nextIdx = (activeSongIndex + 1) % songs.length;
     setSelectedSongId(songs[nextIdx].id);
-    setIsSheetOpen(true);
     if (lyricsContainerRef.current) lyricsContainerRef.current.scrollTop = 0;
   };
 
@@ -432,22 +432,19 @@ export default function SetlistManager({
     if (songs.length === 0) return;
     const prevIdx = (activeSongIndex - 1 + songs.length) % songs.length;
     setSelectedSongId(songs[prevIdx].id);
-    setIsSheetOpen(true);
     if (lyricsContainerRef.current) lyricsContainerRef.current.scrollTop = 0;
   };
 
   const renderFormattedLyrics = (raw?: string) => {
     if (!raw || !raw.trim()) {
       return (
-        <p className="text-xs sm:text-sm text-zinc-500 italic">
-          {t.noLyricsMsg}
-        </p>
+        <p className="text-sm text-zinc-500 italic">{t.noLyricsMsg}</p>
       );
     }
     return raw.split("\n").map((line, lineIdx) => {
       const parts = line.split(/(\[[^\]]+\])/g);
       return (
-        <div key={lineIdx} className="min-h-[1.4em]">
+        <div key={lineIdx} className="min-h-[1.5em]">
           {parts.map((part, pIdx) => {
             if (part.startsWith("[") && part.endsWith("]")) {
               const inner = part.slice(1, -1);
@@ -484,528 +481,284 @@ export default function SetlistManager({
   );
   const totalMins = Math.floor(totalDurationSec / 60);
   const totalSecs = totalDurationSec % 60;
-  return (
-    <div
-      className={
-        isStageMode
-          ? "fixed inset-0 z-50 flex flex-col bg-zinc-950 p-3 sm:p-6 overflow-y-auto"
-          : "space-y-3.5 pb-44"
-      }
-    >
-      {!isStageMode && (
-        <>
-          <p className="text-xs text-zinc-400 px-1">{t.intro}</p>
+  if (viewMode === "editor") {
+    return (
+      <form
+        onSubmit={handleSaveSong}
+        className="space-y-3 rounded-2xl border border-zinc-800 bg-zinc-900/80 p-3.5 sm:p-5 pb-24"
+      >
+        <div className="flex items-center justify-between border-b border-zinc-800 pb-2.5">
+          <h2 className="text-sm sm:text-base font-black uppercase tracking-wider text-emerald-400">
+            {editingSongId ? t.editTrackTitle : t.addTrackTitle}
+          </h2>
+          <button
+            type="button"
+            onClick={() => setViewMode("list")}
+            className="flex items-center gap-1 rounded-xl bg-zinc-800 hover:bg-zinc-700 px-3 py-1.5 text-xs font-bold text-zinc-300"
+          >
+            <X className="h-3.5 w-3.5" /> {t.btnCancel}
+          </button>
+        </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-3">
-            <div className="flex flex-wrap items-center gap-1.5 flex-1 min-w-[200px]">
-              <select
-                value={activeSetlist.id}
-                onChange={(e) => {
-                  setIsPlaying(false);
-                  onChangeSetlistId(e.target.value);
-                  const found = setlists.find((s) => s.id === e.target.value);
-                  if (found?.songs[0]) setSelectedSongId(found.songs[0].id);
-                }}
-                className="flex-1 min-w-[140px] rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs sm:text-sm font-bold text-white"
-              >
-                {setlists.map((sl) => (
-                  <option key={sl.id} value={sl.id}>
-                    {sl.name} ({sl.songs.length})
-                  </option>
-                ))}
-              </select>
+        <div className="grid grid-cols-2 sm:grid-cols-6 gap-2">
+          <input
+            type="text"
+            required
+            placeholder={t.phTitle}
+            value={formTitle}
+            onChange={(e) => setFormTitle(e.target.value)}
+            className="col-span-2 sm:col-span-2 rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-xs sm:text-sm font-bold text-white"
+          />
+          <input
+            type="text"
+            placeholder={t.phArtist}
+            value={formArtist}
+            onChange={(e) => setFormArtist(e.target.value)}
+            className="col-span-2 sm:col-span-1 rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-xs sm:text-sm text-zinc-200"
+          />
+          <div className="flex items-center gap-1 rounded-xl bg-zinc-950 border border-zinc-700 px-2.5">
+            <span className="text-[10px] font-bold text-zinc-500">CLICK</span>
+            <input
+              type="number"
+              min={30}
+              max={280}
+              value={formBpm}
+              onChange={(e) => setFormBpm(e.target.value)}
+              className="w-full bg-transparent py-2 font-mono text-xs sm:text-sm font-bold text-emerald-400 text-right focus:outline-none"
+            />
+          </div>
+          <select
+            value={formTimeSig}
+            onChange={(e) => setFormTimeSig(e.target.value)}
+            className="rounded-xl bg-zinc-950 border border-zinc-700 px-2.5 py-2 font-mono text-xs sm:text-sm text-white"
+          >
+            <option value="4/4">4/4</option>
+            <option value="3/4">3/4</option>
+            <option value="6/8">6/8</option>
+            <option value="5/4">5/4</option>
+            <option value="7/8">7/8</option>
+          </select>
+          <input
+            type="text"
+            placeholder={t.phKey}
+            value={formKey}
+            onChange={(e) => setFormKey(e.target.value)}
+            className="rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-xs sm:text-sm text-white"
+          />
+        </div>
 
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1.5 rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-1.5">
+            <span className="text-[11px] text-zinc-400">{t.lblDuration}</span>
+            <input
+              type="number"
+              min={0}
+              max={59}
+              value={formDurationMin}
+              onChange={(e) => setFormDurationMin(e.target.value)}
+              className="w-12 rounded bg-zinc-900 px-1.5 py-1 font-mono text-xs text-white text-center"
+            />
+            <span className="text-xs text-zinc-500">m</span>
+            <input
+              type="number"
+              min={0}
+              max={59}
+              value={formDurationSec}
+              onChange={(e) => setFormDurationSec(e.target.value)}
+              className="w-12 rounded bg-zinc-900 px-1.5 py-1 font-mono text-xs text-white text-center"
+            />
+            <span className="text-xs text-zinc-500">s</span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              const note = prompt(t.promptInlineNote);
+              if (note && note.trim()) {
+                insertTokenInLyrics(`[Nota: ${note.trim()}]`);
+              }
+            }}
+            className="flex items-center gap-1 rounded-xl bg-sky-400/15 hover:bg-sky-400/25 border border-sky-400/40 px-3 py-2 text-xs font-bold text-sky-300"
+          >
+            <BookmarkPlus className="h-3.5 w-3.5" />
+            <span>{t.btnAddNote}</span>
+          </button>
+        </div>
+
+        <div className="space-y-1.5 rounded-xl border border-zinc-800 bg-zinc-950/80 p-2.5">
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="text-[10px] font-bold uppercase text-zinc-500 mr-1">
+              {t.quickSectionsLbl}
+            </span>
+            {QUICK_SECTIONS.map((sec) => (
               <button
+                key={sec}
                 type="button"
-                onClick={() => {
-                  const name = prompt(t.promptNewSetlist);
-                  if (!name || !name.trim()) return;
-                  const newSl: Setlist = {
-                    id: `sl-${Date.now()}`,
-                    name: name.trim(),
-                    songs: [],
-                  };
-                  setSetlists((prev) => [...prev, newSl]);
-                  onChangeSetlistId(newSl.id);
-                }}
-                className="flex items-center gap-1 rounded-xl bg-zinc-800 hover:bg-zinc-700 px-2.5 py-2 text-xs font-bold text-zinc-200 border border-zinc-700"
+                onClick={() => insertTokenInLyrics(sec)}
+                className="rounded-md bg-emerald-400/15 hover:bg-emerald-400/30 border border-emerald-400/30 px-2 py-0.5 font-mono text-[11px] font-bold text-emerald-300"
               >
-                <Plus className="h-3.5 w-3.5 text-emerald-400" />
-                <span className="hidden sm:inline">{t.newSetlist}</span>
+                {sec}
               </button>
+            ))}
+          </div>
 
+          <div className="flex flex-wrap items-center gap-1 pt-1 border-t border-zinc-800/80">
+            <span className="text-[10px] font-bold uppercase text-zinc-500 mr-1">
+              {t.quickChordsLbl}
+            </span>
+            {QUICK_CHORDS.map((ch) => (
               <button
+                key={ch}
                 type="button"
-                onClick={() => {
-                  const name = prompt(
-                    t.promptCloneSetlist,
-                    `${activeSetlist.name} (Copy)`
-                  );
-                  if (!name || !name.trim()) return;
-                  const copy: Setlist = {
-                    id: `sl-${Date.now()}`,
-                    name: name.trim(),
-                    songs: activeSetlist.songs.map((s) => ({
-                      ...s,
-                      id: `song-${Date.now()}-${Math.random()}`,
-                    })),
-                  };
-                  setSetlists((prev) => [...prev, copy]);
-                  onChangeSetlistId(copy.id);
-                }}
-                className="flex items-center gap-1 rounded-xl bg-zinc-800 hover:bg-zinc-700 px-2.5 py-2 text-xs font-bold text-zinc-200 border border-zinc-700"
+                onClick={() => insertTokenInLyrics(ch)}
+                className="rounded-md bg-amber-300/15 hover:bg-amber-300/30 border border-amber-300/30 px-2 py-0.5 font-mono text-[11px] font-bold text-amber-200"
               >
-                <Copy className="h-3.5 w-3.5 text-emerald-400" />
-                <span className="hidden sm:inline">{t.cloneSetlist}</span>
+                {ch}
               </button>
+            ))}
+          </div>
 
-              {setlists.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (
-                      !confirm(
-                        `${t.confirmDeleteSetlist} "${activeSetlist.name}"?`
-                      )
-                    )
-                      return;
-                    const rem = setlists.filter(
-                      (s) => s.id !== activeSetlist.id
-                    );
-                    setSetlists(rem);
-                    onChangeSetlistId(rem[0].id);
-                  }}
-                  className="p-2 rounded-xl bg-zinc-800 hover:bg-red-500/20 text-zinc-400 hover:text-red-400 border border-zinc-700"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
+          <textarea
+            ref={lyricsTextareaRef}
+            rows={12}
+            placeholder={t.phLyrics}
+            value={formLyrics}
+            onChange={(e) => setFormLyrics(e.target.value)}
+            className="w-full min-h-[260px] rounded-xl bg-zinc-900 border border-zinc-700 p-3 text-sm sm:text-base leading-relaxed text-zinc-100 font-mono focus:border-emerald-400 focus:outline-none"
+          />
+        </div>
 
+        <div className="flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={() => setViewMode("list")}
+            className="rounded-xl bg-zinc-800 hover:bg-zinc-700 px-4 py-2.5 text-xs font-bold text-zinc-300"
+          >
+            {t.btnCancel}
+          </button>
+          <button
+            type="submit"
+            className="flex items-center gap-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 px-5 py-2.5 text-xs font-black text-zinc-950 shadow transition"
+          >
+            <Check className="h-4 w-4" />
+            <span>{t.btnSaveSong}</span>
+          </button>
+        </div>
+      </form>
+    );
+  }
+  if (viewMode === "live" && activeSong) {
+    return (
+      <div className="flex flex-col rounded-2xl border border-emerald-400/40 bg-zinc-900/95 p-3.5 sm:p-5 space-y-3 min-h-[75vh] pb-24">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-3">
+          <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <span className="font-mono text-[11px] font-bold text-zinc-400">
-                {songs.length} {t.tracksCount} • {t.totalTime}:{" "}
-                <strong className="text-emerald-400">
-                  {totalMins}m {String(totalSecs).padStart(2, "0")}s
-                </strong>
+              <span className="rounded bg-emerald-400/20 px-2 py-0.5 font-mono text-xs font-black text-emerald-400">
+                #{activeSongIndex + 1}/{songs.length}
               </span>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setIsSheetOpen(true);
-                  setIsStageMode(true);
-                }}
-                className="flex items-center gap-1 rounded-xl bg-amber-200 hover:bg-amber-100 px-3 py-1.5 text-xs font-black text-zinc-950 shadow"
-              >
-                <Maximize2 className="h-3.5 w-3.5" />
-                <span>{t.btnStageMode}</span>
-              </button>
-            </div>
-          </div>
-          <form
-            onSubmit={handleSaveSong}
-            className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-3.5 space-y-3"
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="text-xs font-black uppercase tracking-wider text-emerald-400">
-                {editingSongId ? t.editTrackTitle : t.addTrackTitle}
-              </h3>
-              {editingSongId && (
-                <button
-                  type="button"
-                  onClick={resetForm}
-                  className="text-xs text-zinc-400 hover:text-white flex items-center gap-1"
-                >
-                  <X className="h-3.5 w-3.5" /> {t.btnCancel}
-                </button>
-              )}
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-6 gap-2">
-              <input
-                type="text"
-                required
-                placeholder={t.phTitle}
-                value={formTitle}
-                onChange={(e) => setFormTitle(e.target.value)}
-                className="col-span-2 sm:col-span-2 rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-xs sm:text-sm font-bold text-white"
-              />
-              <input
-                type="text"
-                placeholder={t.phArtist}
-                value={formArtist}
-                onChange={(e) => setFormArtist(e.target.value)}
-                className="col-span-2 sm:col-span-1 rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-xs sm:text-sm text-zinc-200"
-              />
-              <div className="flex items-center gap-1 rounded-xl bg-zinc-950 border border-zinc-700 px-2.5">
-                <span className="text-[10px] font-bold text-zinc-500">BPM</span>
-                <input
-                  type="number"
-                  min={30}
-                  max={280}
-                  value={formBpm}
-                  onChange={(e) => setFormBpm(e.target.value)}
-                  className="w-full bg-transparent py-2 font-mono text-xs sm:text-sm font-bold text-emerald-400 text-right focus:outline-none"
-                />
-              </div>
-              <select
-                value={formTimeSig}
-                onChange={(e) => setFormTimeSig(e.target.value)}
-                className="rounded-xl bg-zinc-950 border border-zinc-700 px-2.5 py-2 font-mono text-xs sm:text-sm text-white"
-              >
-                <option value="4/4">4/4</option>
-                <option value="3/4">3/4</option>
-                <option value="6/8">6/8</option>
-                <option value="5/4">5/4</option>
-                <option value="7/8">7/8</option>
-              </select>
-              <input
-                type="text"
-                placeholder={t.phKey}
-                value={formKey}
-                onChange={(e) => setFormKey(e.target.value)}
-                className="rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-xs sm:text-sm text-white"
-              />
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-1.5 rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-1.5">
-                <span className="text-[11px] text-zinc-400">
-                  {t.lblDuration}
-                </span>
-                <input
-                  type="number"
-                  min={0}
-                  max={59}
-                  value={formDurationMin}
-                  onChange={(e) => setFormDurationMin(e.target.value)}
-                  className="w-12 rounded bg-zinc-900 px-1.5 py-1 font-mono text-xs text-white text-center"
-                />
-                <span className="text-xs text-zinc-500">m</span>
-                <input
-                  type="number"
-                  min={0}
-                  max={59}
-                  value={formDurationSec}
-                  onChange={(e) => setFormDurationSec(e.target.value)}
-                  className="w-12 rounded bg-zinc-900 px-1.5 py-1 font-mono text-xs text-white text-center"
-                />
-                <span className="text-xs text-zinc-500">s</span>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  const note = prompt(t.promptInlineNote);
-                  if (note && note.trim()) {
-                    insertTokenInLyrics(`[Nota: ${note.trim()}]`);
-                  }
-                }}
-                className="flex items-center gap-1 rounded-xl bg-sky-400/15 hover:bg-sky-400/25 border border-sky-400/40 px-3 py-2 text-xs font-bold text-sky-300"
-              >
-                <BookmarkPlus className="h-3.5 w-3.5" />
-                <span>{t.btnAddNote}</span>
-              </button>
-            </div>
-            <div className="space-y-1.5 rounded-xl border border-zinc-800 bg-zinc-950/80 p-2.5">
-              <div className="flex flex-wrap items-center gap-1">
-                <span className="text-[10px] font-bold uppercase text-zinc-500 mr-1">
-                  {t.quickSectionsLbl}
-                </span>
-                {QUICK_SECTIONS.map((sec) => (
-                  <button
-                    key={sec}
-                    type="button"
-                    onClick={() => insertTokenInLyrics(sec)}
-                    className="rounded-md bg-emerald-400/15 hover:bg-emerald-400/30 border border-emerald-400/30 px-2 py-0.5 font-mono text-[11px] font-bold text-emerald-300"
-                  >
-                    {sec}
-                  </button>
-                ))}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1 pt-1 border-t border-zinc-800/80">
-                <span className="text-[10px] font-bold uppercase text-zinc-500 mr-1">
-                  {t.quickChordsLbl}
-                </span>
-                {QUICK_CHORDS.map((ch) => (
-                  <button
-                    key={ch}
-                    type="button"
-                    onClick={() => insertTokenInLyrics(ch)}
-                    className="rounded-md bg-amber-300/15 hover:bg-amber-300/30 border border-amber-300/30 px-2 py-0.5 font-mono text-[11px] font-bold text-amber-200"
-                  >
-                    {ch}
-                  </button>
-                ))}
-              </div>
-
-              <textarea
-                ref={lyricsTextareaRef}
-                rows={10}
-                placeholder={t.phLyrics}
-                value={formLyrics}
-                onChange={(e) => setFormLyrics(e.target.value)}
-                className="w-full min-h-[220px] rounded-xl bg-zinc-900 border border-zinc-700 p-3 text-sm sm:text-base leading-relaxed text-zinc-100 font-mono focus:border-emerald-400 focus:outline-none"
-              />
-            </div>
-
-            <div className="flex justify-end">
-              <button
-                type="submit"
-                className="flex items-center gap-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 px-4 py-2 text-xs font-black text-zinc-950 shadow transition"
-              >
-                {editingSongId ? (
-                  <>
-                    <Check className="h-4 w-4" />
-                    <span>{t.btnSaveChanges}</span>
-                  </>
-                ) : (
-                  <>
-                    <Plus className="h-4 w-4" />
-                    <span>{t.btnAddToSetlist}</span>
-                  </>
-                )}
-              </button>
-            </div>
-          </form>
-          {songs.length === 0 ? (
-            <div className="rounded-2xl border border-zinc-800 bg-zinc-900/40 py-10 text-center space-y-2 px-4">
-              <Music className="h-6 w-6 text-zinc-500 mx-auto" />
-              <p className="text-sm font-semibold text-zinc-300">
-                {t.emptySetlistTitle}
-              </p>
-              <p className="text-xs text-zinc-500">{t.emptySetlistSub}</p>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {songs.map((song, idx) => {
-                const isSelected = activeSong?.id === song.id;
-                const mins = Math.floor((song.durationSec || 0) / 60);
-                const secs = (song.durationSec || 0) % 60;
-                return (
-                  <div
-                    key={song.id}
-                    onClick={() => {
-                      setSelectedSongId(song.id);
-                      setIsSheetOpen(true);
-                      if (lyricsContainerRef.current) {
-                        lyricsContainerRef.current.scrollTop = 0;
-                      }
-                    }}
-                    className={`flex items-center justify-between gap-2 rounded-xl border p-3 cursor-pointer transition ${
-                      isSelected
-                        ? "border-emerald-400 bg-emerald-950/20"
-                        : "border-zinc-800 bg-zinc-900/60 hover:border-zinc-700"
-                    }`}
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span
-                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-black ${
-                          isSelected
-                            ? "bg-emerald-400 text-zinc-950"
-                            : "bg-zinc-800 text-zinc-400"
-                        }`}
-                      >
-                        {idx + 1}
-                      </span>
-
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <h4 className="text-sm font-black text-white truncate">
-                            {song.title}
-                          </h4>
-                          {song.key && (
-                            <span className="rounded bg-zinc-800 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-300">
-                              {song.key}
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-400">
-                          {song.artist && <span>{song.artist} •</span>}
-                          <span className="font-mono font-bold text-emerald-400">
-                            {song.bpm} BPM ({song.timeSignature})
-                          </span>
-                          <span>
-                            • {mins}:{String(secs).padStart(2, "0")}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div
-                      className="flex items-center gap-1 shrink-0"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <button
-                        type="button"
-                        title={t.upBtn}
-                        onClick={() => moveSong(idx, -1)}
-                        disabled={idx === 0}
-                        className="p-1.5 text-zinc-400 hover:text-white disabled:opacity-30"
-                      >
-                        <ArrowUp className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        title={t.downBtn}
-                        onClick={() => moveSong(idx, 1)}
-                        disabled={idx === songs.length - 1}
-                        className="p-1.5 text-zinc-400 hover:text-white disabled:opacity-30"
-                      >
-                        <ArrowDown className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        title={t.editBtn}
-                        onClick={() => handleEditSong(song)}
-                        className="p-1.5 text-zinc-400 hover:text-emerald-400"
-                      >
-                        <Edit3 className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        title={t.deleteBtn}
-                        onClick={() => deleteSong(song.id)}
-                        className="p-1.5 text-zinc-400 hover:text-red-400"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </>
-      )}
-      {(isStageMode || isSheetOpen) && activeSong && (
-        <div className="flex-1 flex flex-col rounded-2xl border border-emerald-400/40 bg-zinc-900/90 p-4 space-y-3 min-h-[320px]">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-2.5">
-            <div>
-              <span className="text-[10px] font-black uppercase tracking-widest text-emerald-400">
-                {t.liveDeckLabel} • #{activeSongIndex + 1}/{songs.length}
+              <span className="font-mono text-xs font-bold text-zinc-400">
+                {activeSong.bpm} BPM • {activeSong.timeSignature}
               </span>
-              <h3 className="text-lg sm:text-2xl font-black text-white">
-                {activeSong.title}{" "}
-                {activeSong.key && (
-                  <span className="text-amber-300 font-mono text-base">
-                    [{activeSong.key}]
-                  </span>
-                )}
-              </h3>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setAutoScroll(!autoScroll)}
-                className={`rounded-xl px-3 py-1.5 text-xs font-black border transition ${
-                  autoScroll
-                    ? "bg-emerald-400 text-zinc-950 border-emerald-400"
-                    : "bg-zinc-800 text-zinc-300 border-zinc-700"
-                }`}
-              >
-                {t.scrollLabel}: {autoScroll ? "ON" : "OFF"}
-              </button>
-
-              {autoScroll && (
-                <div className="flex items-center gap-1.5 rounded-xl bg-zinc-950 border border-zinc-700 px-2.5 py-1">
-                  <input
-                    type="range"
-                    min={1}
-                    max={10}
-                    step={1}
-                    value={scrollSpeed}
-                    onChange={(e) => setScrollSpeed(Number(e.target.value))}
-                    className="w-24 accent-emerald-400"
-                  />
-                  <span className="font-mono text-xs font-bold text-emerald-400 w-4 text-center">
-                    {scrollSpeed}
-                  </span>
-                </div>
-              )}
-
-              {isStageMode ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsStageMode(false);
-                    setAutoScroll(false);
-                  }}
-                  className="flex items-center gap-1 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 px-3 py-1.5 text-xs font-bold text-white"
-                >
-                  <Minimize2 className="h-3.5 w-3.5" />
-                  <span>{t.btnExitStage}</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsSheetOpen(false);
-                    setAutoScroll(false);
-                  }}
-                  className="flex items-center gap-1 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 px-3 py-1.5 text-xs font-bold text-zinc-300"
-                >
-                  <X className="h-3.5 w-3.5" />
-                  <span>{t.closeSheetBtn}</span>
-                </button>
+              {activeSong.key && (
+                <span className="rounded bg-amber-300/20 px-2 py-0.5 font-mono text-xs font-bold text-amber-300">
+                  {activeSong.key}
+                </span>
               )}
             </div>
+            <h2 className="text-xl sm:text-3xl font-black text-white truncate mt-1">
+              {activeSong.title}
+            </h2>
           </div>
 
-          <div
-            ref={lyricsContainerRef}
-            className="flex-1 overflow-y-auto whitespace-pre-wrap font-mono text-sm sm:text-lg leading-relaxed text-zinc-100 pr-2 max-h-[60vh] space-y-1"
-          >
-            {renderFormattedLyrics(activeSong.lyrics)}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setAutoScroll(!autoScroll)}
+              className={`rounded-xl px-3 py-2 text-xs font-black border transition ${
+                autoScroll
+                  ? "bg-emerald-400 text-zinc-950 border-emerald-400"
+                  : "bg-zinc-800 text-zinc-300 border-zinc-700"
+              }`}
+            >
+              {t.scrollLabel}: {autoScroll ? "ON" : "OFF"}
+            </button>
+
+            {autoScroll && (
+              <div className="flex items-center gap-1.5 rounded-xl bg-zinc-950 border border-zinc-700 px-2.5 py-1.5">
+                <input
+                  type="range"
+                  min={1}
+                  max={10}
+                  step={1}
+                  value={scrollSpeed}
+                  onChange={(e) => setScrollSpeed(Number(e.target.value))}
+                  className="w-24 accent-emerald-400"
+                />
+                <span className="font-mono text-xs font-bold text-emerald-400 w-4 text-center">
+                  {scrollSpeed}
+                </span>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() => openEditSongEditor(activeSong)}
+              className="rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 p-2 text-zinc-300"
+              title={t.editBtn}
+            >
+              <Edit3 className="h-4 w-4" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setIsPlaying(false);
+                setAutoScroll(false);
+                setViewMode("list");
+              }}
+              className="flex items-center gap-1 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 px-3 py-2 text-xs font-bold text-white"
+            >
+              <X className="h-4 w-4" />
+              <span>{t.closeLiveBtn}</span>
+            </button>
           </div>
         </div>
-      )}
-      {activeSong && (
-        <div
-          className={
-            isStageMode
-              ? "mt-3 rounded-2xl border border-emerald-400/40 bg-zinc-900 p-3 flex flex-wrap items-center justify-between gap-2"
-              : "fixed bottom-14 md:bottom-4 inset-x-3 md:inset-x-auto md:right-6 md:w-[520px] z-30 rounded-2xl border border-emerald-400/40 bg-zinc-900/95 backdrop-blur-md p-2.5 shadow-2xl flex items-center justify-between gap-2"
-          }
-        >
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="flex items-center gap-1">
-              {Array.from({ length: beatsPerMeasure }).map((_, i) => {
-                const active = isPlaying && currentBeat === i + 1;
-                return (
-                  <span
-                    key={i}
-                    className={`h-2.5 w-2.5 rounded-full ${
-                      active
-                        ? i === 0
-                          ? "bg-emerald-400 scale-125"
-                          : "bg-sky-400"
-                        : "bg-zinc-700"
-                    }`}
-                  />
-                );
-              })}
-            </div>
 
-            <div className="min-w-0">
-              <p className="text-xs font-black text-white truncate">
-                {activeSong.title}
-              </p>
-              <p className="font-mono text-[10px] text-emerald-400 font-bold">
-                {activeSong.bpm} BPM • {activeSong.timeSignature}
-              </p>
-            </div>
+        <div
+          ref={lyricsContainerRef}
+          className="flex-1 overflow-y-auto whitespace-pre-wrap font-mono text-base sm:text-xl leading-relaxed text-zinc-100 pr-2 max-h-[60vh] space-y-1.5"
+        >
+          {renderFormattedLyrics(activeSong.lyrics)}
+        </div>
+
+        <div className="pt-2 border-t border-zinc-800 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            {Array.from({ length: beatsPerMeasure }).map((_, i) => {
+              const active = isPlaying && currentBeat === i + 1;
+              return (
+                <span
+                  key={i}
+                  className={`h-3.5 w-3.5 rounded-full transition-transform ${
+                    active
+                      ? i === 0
+                        ? "bg-emerald-400 scale-125"
+                        : "bg-sky-400 scale-110"
+                      : "bg-zinc-700"
+                  }`}
+                />
+              );
+            })}
+            <span className="ml-1 font-mono text-xs font-bold text-emerald-400">
+              {activeSong.bpm} BPM
+            </span>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={goToPrevSong}
               title={t.prevBtn}
-              className="rounded-xl bg-zinc-800 hover:bg-zinc-700 p-2 text-zinc-200 border border-zinc-700"
+              className="rounded-xl bg-zinc-800 hover:bg-zinc-700 p-2.5 text-zinc-200 border border-zinc-700"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
@@ -1013,7 +766,7 @@ export default function SetlistManager({
             <button
               type="button"
               onClick={() => setIsPlaying(!isPlaying)}
-              className={`flex items-center gap-1 rounded-xl px-3.5 py-2 text-xs font-black shadow transition ${
+              className={`flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-black shadow transition ${
                 isPlaying
                   ? "bg-red-500 text-white"
                   : "bg-emerald-400 text-zinc-950"
@@ -1021,12 +774,12 @@ export default function SetlistManager({
             >
               {isPlaying ? (
                 <>
-                  <Square className="h-3.5 w-3.5 fill-current" />
+                  <Square className="h-4 w-4 fill-current" />
                   <span>{t.stopBtn}</span>
                 </>
               ) : (
                 <>
-                  <Play className="h-3.5 w-3.5 fill-current" />
+                  <Play className="h-4 w-4 fill-current" />
                   <span>{t.clickBtn}</span>
                 </>
               )}
@@ -1036,7 +789,7 @@ export default function SetlistManager({
               type="button"
               onClick={goToNextSong}
               title={t.nextBtn}
-              className="rounded-xl bg-zinc-800 hover:bg-zinc-700 p-2 text-zinc-200 border border-zinc-700"
+              className="rounded-xl bg-zinc-800 hover:bg-zinc-700 p-2.5 text-zinc-200 border border-zinc-700"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
@@ -1053,11 +806,213 @@ export default function SetlistManager({
                 )
               }
               title="Sound"
-              className="hidden sm:flex items-center gap-1 rounded-xl bg-zinc-800 border border-zinc-700 px-2 py-2 text-[10px] font-bold text-zinc-300"
+              className="rounded-xl bg-zinc-800 border border-zinc-700 p-2.5 text-zinc-300"
             >
-              <Volume2 className="h-3.5 w-3.5 text-emerald-400" />
+              <Volume2 className="h-4 w-4 text-emerald-400" />
             </button>
           </div>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-3.5 pb-24">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-3">
+        <div className="flex flex-wrap items-center gap-1.5 flex-1 min-w-[200px]">
+          <select
+            value={activeSetlist.id}
+            onChange={(e) => {
+              setIsPlaying(false);
+              onChangeSetlistId(e.target.value);
+              const found = setlists.find((s) => s.id === e.target.value);
+              if (found?.songs[0]) setSelectedSongId(found.songs[0].id);
+            }}
+            className="flex-1 min-w-[140px] rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs sm:text-sm font-bold text-white"
+          >
+            {setlists.map((sl) => (
+              <option key={sl.id} value={sl.id}>
+                {sl.name} ({sl.songs.length})
+              </option>
+            ))}
+          </select>
+
+          <button
+            type="button"
+            onClick={() => {
+              const name = prompt(t.promptNewSetlist);
+              if (!name || !name.trim()) return;
+              const newSl: Setlist = {
+                id: `sl-${Date.now()}`,
+                name: name.trim(),
+                songs: [],
+              };
+              setSetlists((prev) => [...prev, newSl]);
+              onChangeSetlistId(newSl.id);
+            }}
+            className="flex items-center gap-1 rounded-xl bg-zinc-800 hover:bg-zinc-700 px-2.5 py-2 text-xs font-bold text-zinc-200 border border-zinc-700"
+          >
+            <Plus className="h-3.5 w-3.5 text-emerald-400" />
+            <span className="hidden sm:inline">{t.newSetlist}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              const name = prompt(
+                t.promptCloneSetlist,
+                `${activeSetlist.name} (Copy)`
+              );
+              if (!name || !name.trim()) return;
+              const copy: Setlist = {
+                id: `sl-${Date.now()}`,
+                name: name.trim(),
+                songs: activeSetlist.songs.map((s) => ({
+                  ...s,
+                  id: `song-${Date.now()}-${Math.random()}`,
+                })),
+              };
+              setSetlists((prev) => [...prev, copy]);
+              onChangeSetlistId(copy.id);
+            }}
+            className="flex items-center gap-1 rounded-xl bg-zinc-800 hover:bg-zinc-700 px-2.5 py-2 text-xs font-bold text-zinc-200 border border-zinc-700"
+          >
+            <Copy className="h-3.5 w-3.5 text-emerald-400" />
+            <span className="hidden sm:inline">{t.cloneSetlist}</span>
+          </button>
+
+          {setlists.length > 1 && (
+            <button
+              type="button"
+              onClick={() => {
+                if (
+                  !confirm(`${t.confirmDeleteSetlist} "${activeSetlist.name}"?`)
+                )
+                  return;
+                const rem = setlists.filter((s) => s.id !== activeSetlist.id);
+                setSetlists(rem);
+                onChangeSetlistId(rem[0].id);
+              }}
+              className="p-2 rounded-xl bg-zinc-800 hover:bg-red-500/20 text-zinc-400 hover:text-red-400 border border-zinc-700"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2.5">
+          <span className="font-mono text-[11px] font-bold text-zinc-400">
+            {songs.length} {t.tracksCount} • {t.totalTime}:{" "}
+            <strong className="text-emerald-400">
+              {totalMins}m {String(totalSecs).padStart(2, "0")}s
+            </strong>
+          </span>
+
+          <button
+            type="button"
+            onClick={openNewSongEditor}
+            className="flex items-center gap-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 px-3.5 py-2 text-xs font-black text-zinc-950 shadow transition"
+          >
+            <Plus className="h-4 w-4" />
+            <span>{t.btnNewSong}</span>
+          </button>
+        </div>
+      </div>
+      {songs.length === 0 ? (
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/40 py-12 text-center space-y-2 px-4">
+          <Music className="h-7 w-7 text-zinc-500 mx-auto" />
+          <p className="text-sm font-semibold text-zinc-300">
+            {t.emptySetlistTitle}
+          </p>
+          <p className="text-xs text-zinc-500">{t.emptySetlistSub}</p>
+        </div>
+      ) : (
+        <div className="space-y-2">
+          {songs.map((song, idx) => {
+            const mins = Math.floor((song.durationSec || 0) / 60);
+            const secs = (song.durationSec || 0) % 60;
+            return (
+              <div
+                key={song.id}
+                onClick={() => {
+                  setSelectedSongId(song.id);
+                  setAutoScroll(false);
+                  setViewMode("live");
+                  if (lyricsContainerRef.current) {
+                    lyricsContainerRef.current.scrollTop = 0;
+                  }
+                }}
+                className="flex items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-900/70 hover:border-emerald-400/60 p-3 cursor-pointer transition"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-zinc-800 font-mono text-xs font-black text-emerald-400">
+                    {idx + 1}
+                  </span>
+
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <h4 className="text-sm sm:text-base font-black text-white truncate">
+                        {song.title}
+                      </h4>
+                      {song.key && (
+                        <span className="rounded bg-zinc-800 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-300">
+                          {song.key}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-400">
+                      {song.artist && <span>{song.artist} •</span>}
+                      <span className="font-mono font-bold text-emerald-400">
+                        {song.bpm} BPM ({song.timeSignature})
+                      </span>
+                      <span>
+                        • {mins}:{String(secs).padStart(2, "0")}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div
+                  className="flex items-center gap-1 shrink-0"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <button
+                    type="button"
+                    title={t.upBtn}
+                    onClick={() => moveSong(idx, -1)}
+                    disabled={idx === 0}
+                    className="p-1.5 text-zinc-400 hover:text-white disabled:opacity-30"
+                  >
+                    <ArrowUp className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    title={t.downBtn}
+                    onClick={() => moveSong(idx, 1)}
+                    disabled={idx === songs.length - 1}
+                    className="p-1.5 text-zinc-400 hover:text-white disabled:opacity-30"
+                  >
+                    <ArrowDown className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    title={t.editBtn}
+                    onClick={() => openEditSongEditor(song)}
+                    className="p-1.5 text-zinc-400 hover:text-emerald-400"
+                  >
+                    <Edit3 className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    title={t.deleteBtn}
+                    onClick={() => deleteSong(song.id)}
+                    className="p-1.5 text-zinc-400 hover:text-red-400"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
     </div>
