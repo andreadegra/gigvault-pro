@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
   Plus,
   Trash2,
@@ -12,8 +12,11 @@ import {
   Copy,
   Edit2,
   Check,
+  Play,
+  Square,
 } from "lucide-react";
 import { Setlist, SongItem, loadStoreData, saveStoreData } from "@/lib/storage";
+import { playClickSound } from "@/lib/audioEngine";
 
 interface SetlistManagerProps {
   activeSetlistId: string;
@@ -53,6 +56,14 @@ export default function SetlistManager({
   const [newBpm, setNewBpm] = useState<string>("120");
   const [editingSongId, setEditingSongId] = useState<string | null>(null);
 
+  const [playingSongId, setPlayingSongId] = useState<string | null>(null);
+  const [currentBeat, setCurrentBeat] = useState<number>(0);
+
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const nextNoteTimeRef = useRef<number>(0);
+  const currentBeatRef = useRef<number>(0);
+  const timerIDRef = useRef<number | null>(null);
+
   useEffect(() => {
     loadStoreData<Setlist[]>("setlists", DEFAULT_SETLISTS).then((data) => {
       if (data && data.length > 0) {
@@ -72,7 +83,58 @@ export default function SetlistManager({
 
   const activeSetlist =
     setlists.find((s) => s.id === activeSetlistId) || setlists[0];
+  const playingSong =
+    activeSetlist?.songs.find((sg) => sg.id === playingSongId) || null;
 
+  const scheduler = useCallback(() => {
+    const ctx = audioCtxRef.current;
+    if (!ctx || !playingSong) return;
+
+    while (nextNoteTimeRef.current < ctx.currentTime + 0.1) {
+      const beatNumber = currentBeatRef.current;
+      const isAccent = beatNumber === 0;
+
+      playClickSound(ctx, nextNoteTimeRef.current, isAccent, "woodblock");
+
+      const delayMs = Math.max(0, (nextNoteTimeRef.current - ctx.currentTime) * 1000);
+      setTimeout(() => {
+        setCurrentBeat(beatNumber + 1);
+      }, delayMs);
+
+      const secondsPerBeat = 60.0 / (playingSong.bpm || 120);
+      nextNoteTimeRef.current += secondsPerBeat;
+      currentBeatRef.current = (beatNumber + 1) % (playingSong.beatsPerMeasure || 4);
+    }
+
+    timerIDRef.current = window.setTimeout(scheduler, 25);
+  }, [playingSong]);
+
+  useEffect(() => {
+    if (playingSong) {
+      if (!audioCtxRef.current) {
+        const AudioCtx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        audioCtxRef.current = new AudioCtx();
+      }
+      if (audioCtxRef.current.state === "suspended") {
+        audioCtxRef.current.resume();
+      }
+      currentBeatRef.current = 0;
+      nextNoteTimeRef.current = audioCtxRef.current.currentTime + 0.05;
+      scheduler();
+    } else {
+      if (timerIDRef.current) clearTimeout(timerIDRef.current);
+      setCurrentBeat(0);
+    }
+    return () => {
+      if (timerIDRef.current) clearTimeout(timerIDRef.current);
+    };
+  }, [playingSong, scheduler]);
+
+  const toggleSongClick = (songId: string) => {
+    setPlayingSongId((prev) => (prev === songId ? null : songId));
+  };
   const handleCreateSetlist = () => {
     const name = prompt("Nome della nuova scaletta (es. Serata Club 2 Set):");
     if (!name || !name.trim()) return;
@@ -102,6 +164,7 @@ export default function SetlistManager({
     persistSetlists(updated);
     onChangeSetlistId(updated[0].id);
   };
+
   const handleQuickAddSong = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTitle.trim()) return;
@@ -138,6 +201,7 @@ export default function SetlistManager({
 
   const handleDeleteSong = (songId: string) => {
     if (!confirm("Rimuovere questo brano dalla scaletta?")) return;
+    if (playingSongId === songId) setPlayingSongId(null);
     const updated = setlists.map((s) =>
       s.id === activeSetlist.id
         ? { ...s, songs: s.songs.filter((sg) => sg.id !== songId) }
@@ -167,7 +231,10 @@ export default function SetlistManager({
         <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[220px]">
           <select
             value={activeSetlist?.id}
-            onChange={(e) => onChangeSetlistId(e.target.value)}
+            onChange={(e) => {
+              setPlayingSongId(null);
+              onChangeSetlistId(e.target.value);
+            }}
             className="min-w-0 flex-1 sm:max-w-xs rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs sm:text-sm font-bold text-white"
           >
             {setlists.map((s) => (
@@ -241,7 +308,6 @@ export default function SetlistManager({
           <Plus className="h-4 w-4" /> Aggiungi
         </button>
       </form>
-
       <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-4 space-y-2">
         <div className="flex items-center justify-between pb-2 border-b border-zinc-800">
           <h2 className="text-base sm:text-lg font-black uppercase tracking-wide text-white">
@@ -261,16 +327,45 @@ export default function SetlistManager({
             {activeSetlist?.songs.map((song, idx) => {
               const hasLyrics = song.lyricsAndNotes && song.lyricsAndNotes.trim().length > 0;
               const isEditing = editingSongId === song.id;
+              const isPlaying = playingSongId === song.id;
 
               return (
                 <div
                   key={song.id}
-                  className="flex items-center justify-between gap-2 py-2.5 px-1 hover:bg-zinc-900/80 rounded-lg"
+                  className={`flex items-center justify-between gap-2 py-2.5 px-1.5 rounded-lg transition-colors ${
+                    isPlaying
+                      ? currentBeat === 1
+                        ? "bg-emerald-500/20"
+                        : "bg-zinc-800/80"
+                      : "hover:bg-zinc-900/80"
+                  }`}
                 >
-                  <div className="flex items-center gap-3 min-w-0 flex-1">
-                    <span className="w-7 shrink-0 text-right font-mono text-sm sm:text-base font-black text-amber-500">
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                    <span className="w-6 shrink-0 text-right font-mono text-sm sm:text-base font-black text-amber-500">
                       {idx + 1}.
                     </span>
+
+                    <button
+                      onClick={() => toggleSongClick(song.id)}
+                      title={isPlaying ? "Ferma Click" : `Avvia Click ${song.bpm} BPM`}
+                      className={`no-print shrink-0 flex items-center gap-1 rounded-lg px-2 py-1.5 font-mono text-[11px] font-black transition ${
+                        isPlaying
+                          ? "bg-red-500 text-white shadow"
+                          : "bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/40"
+                      }`}
+                    >
+                      {isPlaying ? (
+                        <>
+                          <Square className="h-3 w-3 fill-current" />
+                          <span>STOP</span>
+                        </>
+                      ) : (
+                        <>
+                          <Play className="h-3 w-3 fill-current" />
+                          <span>{song.bpm}</span>
+                        </>
+                      )}
+                    </button>
 
                     {isEditing ? (
                       <div className="flex flex-wrap items-center gap-1.5 flex-1">
@@ -278,13 +373,13 @@ export default function SetlistManager({
                           type="text"
                           value={song.title}
                           onChange={(e) => handleUpdateSong(song.id, { title: e.target.value })}
-                          className="min-w-[130px] flex-1 rounded-lg bg-zinc-950 border border-zinc-700 px-2.5 py-1 text-sm font-bold text-white"
+                          className="min-w-[120px] flex-1 rounded-lg bg-zinc-950 border border-zinc-700 px-2.5 py-1 text-sm font-bold text-white"
                         />
                         <input
                           type="text"
                           value={song.musicalKey}
                           onChange={(e) => handleUpdateSong(song.id, { musicalKey: e.target.value })}
-                          className="w-16 rounded-lg bg-zinc-950 border border-zinc-700 px-2 py-1 text-xs text-white"
+                          className="w-14 rounded-lg bg-zinc-950 border border-zinc-700 px-2 py-1 text-xs text-white"
                         />
                         <input
                           type="number"
@@ -312,7 +407,7 @@ export default function SetlistManager({
                               Key: {song.musicalKey}
                             </span>
                           )}
-                          <span>• {song.bpm} BPM</span>
+                          <span className="hidden print:inline">• {song.bpm} BPM</span>
                         </div>
                       </div>
                     )}
@@ -320,7 +415,10 @@ export default function SetlistManager({
 
                   <div className="no-print flex items-center gap-1 shrink-0">
                     <button
-                      onClick={() => onOpenSongLyrics(song.id, activeSetlist.id)}
+                      onClick={() => {
+                        setPlayingSongId(null);
+                        onOpenSongLyrics(song.id, activeSetlist.id);
+                      }}
                       className={`flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold border ${
                         hasLyrics
                           ? "bg-amber-500/20 text-amber-300 border-amber-500/40"
