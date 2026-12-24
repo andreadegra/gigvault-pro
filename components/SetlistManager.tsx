@@ -156,7 +156,8 @@ export default function SetlistManager({
     };
   }, [playingSong, scheduler]);
 
-  useEffect(() => {
+useEffect(() => {
+    setPlayingSongId(null);
     setIsScrolling(false);
     scrollRemainderRef.current = 0;
     if (lyricsBoxRef.current) lyricsBoxRef.current.scrollTop = 0;
@@ -548,15 +549,40 @@ export default function SetlistManager({
           </div>
         </div>
 
-        {songMode === "read" && (
+{songMode === "read" && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-2 shrink-0">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                onClick={() =>
+                  setPlayingSongId((prev) =>
+                    prev === selectedSong.id ? null : selectedSong.id
+                  )
+                }
+                className={`flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 font-mono text-xs font-black transition ${
+                  playingSongId === selectedSong.id
+                    ? currentBeat === 1
+                      ? "bg-amber-400 text-zinc-950 scale-105 shadow-lg"
+                      : "bg-red-500 text-white shadow"
+                    : "bg-emerald-500 text-zinc-950 hover:bg-emerald-400"
+                }`}
+              >
+                {playingSongId === selectedSong.id ? (
+                  <>
+                    <Square className="h-3.5 w-3.5 fill-current" /> STOP
+                  </>
+                ) : (
+                  <>
+                    <Play className="h-3.5 w-3.5 fill-current" /> PLAY
+                  </>
+                )}
+              </button>
+
               <button
                 onClick={() => setIsScrolling(!isScrolling)}
                 className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-black transition ${
                   isScrolling
                     ? "bg-red-500 text-white"
-                    : "bg-emerald-500 text-zinc-950 hover:bg-emerald-400"
+                    : "bg-zinc-800 text-zinc-200 hover:bg-zinc-700 border border-zinc-700"
                 }`}
               >
                 {isScrolling ? (
