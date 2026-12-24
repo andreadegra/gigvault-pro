@@ -13,6 +13,7 @@ import {
   Trash2,
   ArrowRight,
   Sparkles,
+  Globe,
 } from "lucide-react";
 import SetlistManager from "@/components/SetlistManager";
 import StagePlotBuilder from "@/components/StagePlotBuilder";
@@ -28,16 +29,96 @@ import {
 } from "@/lib/storage";
 
 type TabType = "home" | "setlist" | "utility" | "stageplot" | "split" | "gear";
+type LangType = "it" | "en";
+
+const TRANSLATIONS = {
+  it: {
+    navHome: "Home",
+    navSetlist: "Setlist",
+    navUtility: "Utility",
+    navPalco: "Palco",
+    navSplit: "Split",
+    navGear: "Gear",
+    btnExport: "Invia",
+    btnImport: "Importa",
+    badgeOffline: "Suite Live All-in-One • 100% Offline",
+    heroTitle1: "Tutto ciò che serve alla tua band,",
+    heroTitleHighlight: "pronto sul palco.",
+    heroDesc:
+      "Scalette con click e testi a scorrimento, scheda tecnica per il fonico, accordatore, divisione cachet e inventario strumenti.",
+    ctaSetlist: "Scaletta Live",
+    ctaStage: "Mappa Palco",
+    cardSetlistTitle: "Setlist & Testi Live",
+    cardSetlistSub: "Scalette, click BPM e auto-scroll",
+    cardUtilityTitle: "Metronomo & Tuner",
+    cardUtilitySub: "Click preciso, Tap e accordatore",
+    cardStageTitle: "Stage Plot & Input List",
+    cardStageSub: "Pianta palco, canali e PDF fonico",
+    cardSplitTitle: "Pro GigSplit",
+    cardSplitSub: "Divisione cachet, spese e cassa",
+    cardGearTitle: "Gear Vault",
+    cardGearSub: "Inventario, seriali e report furto",
+    alertImportOk: "Backup caricato con successo! Ricarico l'app...",
+    alertImportErr: "Errore durante l'importazione del file.",
+    promptReset:
+      "ATTENZIONE: Stai per eliminare TUTTI i dati salvati.\nScrivi CANCELLA per confermare:",
+    resetKeyword: "CANCELLA",
+  },
+  en: {
+    navHome: "Home",
+    navSetlist: "Setlist",
+    navUtility: "Utility",
+    navPalco: "Stage",
+    navSplit: "Split",
+    navGear: "Gear",
+    btnExport: "Export",
+    btnImport: "Import",
+    badgeOffline: "All-in-One Live Suite • 100% Offline",
+    heroTitle1: "Everything your band needs,",
+    heroTitleHighlight: "stage-ready.",
+    heroDesc:
+      "Setlists with built-in click and auto-scroll lyrics, sound engineer stage plots, tuner, gig payout splitter, and gear inventory.",
+    ctaSetlist: "Live Setlist",
+    ctaStage: "Stage Plot",
+    cardSetlistTitle: "Setlists & Live Lyrics",
+    cardSetlistSub: "Setlists, BPM click & auto-scroll",
+    cardUtilityTitle: "Metronome & Tuner",
+    cardUtilitySub: "Precision click, Tap & tuner",
+    cardStageTitle: "Stage Plot & Input List",
+    cardStageSub: "Stage layout, channels & sound PDF",
+    cardSplitTitle: "Pro GigSplit",
+    cardSplitSub: "Fee split, expenses & band fund",
+    cardGearTitle: "Gear Vault",
+    cardGearSub: "Inventory, serials & theft report",
+    alertImportOk: "Backup loaded successfully! Reloading app...",
+    alertImportErr: "Error importing the backup file.",
+    promptReset:
+      "WARNING: You are about to delete ALL saved data.\nType DELETE to confirm:",
+    resetKeyword: "DELETE",
+  },
+};
 
 export default function GigVaultApp() {
   const [activeTab, setActiveTab] = useState<TabType>("home");
   const [activeSetlistId, setActiveSetlistId] = useState<string>("default-1");
+  const [lang, setLang] = useState<LangType>("it");
 
   useEffect(() => {
     loadStoreData<TabType>("activeTab", "home").then((savedTab) => {
       if (savedTab) setActiveTab(savedTab);
     });
+    loadStoreData<LangType>("lang", "it").then((savedLang) => {
+      if (savedLang === "it" || savedLang === "en") setLang(savedLang);
+    });
   }, []);
+
+  const t = TRANSLATIONS[lang];
+
+  const toggleLang = () => {
+    const nextLang: LangType = lang === "it" ? "en" : "it";
+    setLang(nextLang);
+    saveStoreData("lang", nextLang);
+  };
 
   const handleSelectTab = (tab: TabType) => {
     setActiveTab(tab);
@@ -50,30 +131,28 @@ export default function GigVaultApp() {
     if (!file) return;
     try {
       await importFullBackup(file);
-      alert("Backup caricato con successo! Ricarico l'app...");
+      alert(t.alertImportOk);
       window.location.reload();
     } catch (err) {
-      alert("Errore durante l'importazione del file.");
+      alert(t.alertImportErr);
       console.error(err);
     }
   };
 
   const handleReset = async () => {
-    const check = prompt(
-      "ATTENZIONE: Stai per eliminare TUTTI i dati salvati.\nScrivi CANCELLA per confermare:"
-    );
-    if (check !== "CANCELLA") return;
+    const check = prompt(t.promptReset);
+    if (check !== t.resetKeyword) return;
     await resetAllAppData();
     window.location.reload();
   };
 
   const navItems: { id: TabType; label: string; icon: React.ReactNode }[] = [
-    { id: "home", label: "Home", icon: <Home className="h-4 w-4" /> },
-    { id: "setlist", label: "Setlist", icon: <Music className="h-4 w-4" /> },
-    { id: "utility", label: "Utility", icon: <Wrench className="h-4 w-4" /> },
-    { id: "stageplot", label: "Palco", icon: <MapPin className="h-4 w-4" /> },
-    { id: "split", label: "Split", icon: <Calculator className="h-4 w-4" /> },
-    { id: "gear", label: "Gear", icon: <Package className="h-4 w-4" /> },
+    { id: "home", label: t.navHome, icon: <Home className="h-4 w-4" /> },
+    { id: "setlist", label: t.navSetlist, icon: <Music className="h-4 w-4" /> },
+    { id: "utility", label: t.navUtility, icon: <Wrench className="h-4 w-4" /> },
+    { id: "stageplot", label: t.navPalco, icon: <MapPin className="h-4 w-4" /> },
+    { id: "split", label: t.navSplit, icon: <Calculator className="h-4 w-4" /> },
+    { id: "gear", label: t.navGear, icon: <Package className="h-4 w-4" /> },
   ];
 
   const featureCards: {
@@ -84,32 +163,32 @@ export default function GigVaultApp() {
   }[] = [
     {
       tab: "setlist",
-      title: "Setlist & Testi Live",
-      subtitle: "Scalette, click BPM e auto-scroll",
+      title: t.cardSetlistTitle,
+      subtitle: t.cardSetlistSub,
       icon: <Music className="h-4 w-4 text-emerald-400" />,
     },
     {
       tab: "utility",
-      title: "Metronomo & Tuner",
-      subtitle: "Click preciso, Tap e accordatore",
+      title: t.cardUtilityTitle,
+      subtitle: t.cardUtilitySub,
       icon: <Wrench className="h-4 w-4 text-emerald-400" />,
     },
     {
       tab: "stageplot",
-      title: "Stage Plot & Input List",
-      subtitle: "Pianta palco, canali e PDF fonico",
+      title: t.cardStageTitle,
+      subtitle: t.cardStageSub,
       icon: <MapPin className="h-4 w-4 text-emerald-400" />,
     },
     {
       tab: "split",
-      title: "Pro GigSplit",
-      subtitle: "Divisione cachet, spese e cassa",
+      title: t.cardSplitTitle,
+      subtitle: t.cardSplitSub,
       icon: <Calculator className="h-4 w-4 text-emerald-400" />,
     },
     {
       tab: "gear",
-      title: "Gear Vault",
-      subtitle: "Inventario, seriali e report furto",
+      title: t.cardGearTitle,
+      subtitle: t.cardGearSub,
       icon: <Package className="h-4 w-4 text-emerald-400" />,
     },
   ];
@@ -117,15 +196,15 @@ export default function GigVaultApp() {
     <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col">
       {/* Header superiore compatto */}
       <header className="no-print sticky top-0 z-30 border-b border-zinc-800/80 bg-zinc-950/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-3 py-2.5">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-2.5 sm:px-4 py-2.5 gap-1.5">
           <button
             onClick={() => handleSelectTab("home")}
-            className="flex items-center gap-2 text-left"
+            className="flex items-center gap-1.5 sm:gap-2 text-left shrink-0"
           >
             <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-400 text-zinc-950 font-black shadow">
               <Music className="h-4 w-4" />
             </div>
-            <span className="text-base font-black tracking-tight text-white">
+            <span className="text-sm sm:text-base font-black tracking-tight text-white">
               GigVault <span className="text-emerald-400">PRO</span>
             </span>
           </button>
@@ -148,23 +227,32 @@ export default function GigVaultApp() {
             ))}
           </nav>
 
-          {/* Azioni Backup & Reset */}
-          <div className="flex items-center gap-1.5">
+          {/* Selettore Lingua IT/EN + Backup & Reset */}
+          <div className="flex items-center gap-1 sm:gap-1.5">
+            <button
+              onClick={toggleLang}
+              title="Switch Language IT / EN"
+              className="flex items-center gap-1 rounded-lg bg-emerald-400/15 hover:bg-emerald-400/25 border border-emerald-400/40 px-2 py-1.5 text-[11px] font-black text-emerald-300 uppercase"
+            >
+              <Globe className="h-3.5 w-3.5" />
+              <span>{lang}</span>
+            </button>
+
             <button
               onClick={exportFullBackup}
-              title="Esporta Backup"
-              className="flex items-center gap-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 px-2.5 py-1.5 text-[11px] font-bold text-emerald-300"
+              title={t.btnExport}
+              className="flex items-center gap-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 px-2 py-1.5 text-[11px] font-bold text-emerald-300"
             >
               <Download className="h-3.5 w-3.5" />
-              <span>Invia</span>
+              <span className="hidden xs:inline sm:inline">{t.btnExport}</span>
             </button>
 
             <label
-              title="Importa Backup"
-              className="flex items-center gap-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 px-2.5 py-1.5 text-[11px] font-bold text-zinc-200 cursor-pointer"
+              title={t.btnImport}
+              className="flex items-center gap-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 px-2 py-1.5 text-[11px] font-bold text-zinc-200 cursor-pointer"
             >
               <Upload className="h-3.5 w-3.5" />
-              <span>Importa</span>
+              <span className="hidden xs:inline sm:inline">{t.btnImport}</span>
               <input
                 type="file"
                 accept=".json"
@@ -175,7 +263,7 @@ export default function GigVaultApp() {
 
             <button
               onClick={handleReset}
-              title="Reset Completo"
+              title="Reset"
               className="rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 p-1.5 text-red-400"
             >
               <Trash2 className="h-3.5 w-3.5" />
@@ -191,17 +279,16 @@ export default function GigVaultApp() {
             {/* Hero Compatto per Mobile */}
             <div className="rounded-2xl border border-emerald-400/25 bg-gradient-to-br from-emerald-950/35 via-zinc-900 to-zinc-950 p-4 md:p-6 space-y-2.5">
               <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/10 border border-emerald-400/30 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-emerald-300">
-                <Sparkles className="h-3 w-3" /> Suite Live All-in-One • 100% Offline
+                <Sparkles className="h-3 w-3" /> {t.badgeOffline}
               </div>
 
               <h1 className="text-xl sm:text-3xl font-black tracking-tight text-white leading-snug">
-                Tutto ciò che serve alla tua band,{" "}
-                <span className="text-emerald-400">pronto sul palco.</span>
+                {t.heroTitle1}{" "}
+                <span className="text-emerald-400">{t.heroTitleHighlight}</span>
               </h1>
 
               <p className="text-xs text-zinc-400 leading-relaxed max-w-2xl">
-                Scalette con click e testi a scorrimento, scheda tecnica per il
-                fonico, accordatore, divisione cachet e inventario strumenti.
+                {t.heroDesc}
               </p>
 
               <div className="grid grid-cols-2 gap-2 pt-1 max-w-md">
@@ -209,19 +296,19 @@ export default function GigVaultApp() {
                   onClick={() => handleSelectTab("setlist")}
                   className="flex items-center justify-center gap-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 px-3 py-2.5 text-xs font-black text-zinc-950 shadow transition"
                 >
-                  <span>Scaletta Live</span>
+                  <span>{t.ctaSetlist}</span>
                   <ArrowRight className="h-3.5 w-3.5" />
                 </button>
                 <button
                   onClick={() => handleSelectTab("stageplot")}
                   className="flex items-center justify-center gap-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 px-3 py-2.5 text-xs font-bold text-white transition"
                 >
-                  <span>Mappa Palco</span>
+                  <span>{t.ctaStage}</span>
                 </button>
               </div>
             </div>
 
-            {/* Griglia Rapida Moduli subito visibile */}
+            {/* Griglia Rapida Moduli */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
               {featureCards.map((card) => (
                 <button
