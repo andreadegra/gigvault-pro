@@ -483,9 +483,7 @@ export default function StagePlotBuilder() {
           onClick={() => window.print()}
           className="flex items-center gap-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 px-3.5 py-2 text-xs font-black text-zinc-950 shadow-lg shadow-amber-500/10"
         >
-          <Printer className="h-4 w-4" /> PDF FONICO
-        </button>
-      </div>
+         
       {/* INTESTAZIONE SCHEDA TECNICA */}
       <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
