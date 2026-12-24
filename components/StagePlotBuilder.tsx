@@ -166,26 +166,6 @@ const DEFAULT_SETUPS: StageSetup[] = [
     monitors: [],
   },
 ];
- },
-const DEFAULT_SETUPS: StageSetup[] = [
-  {
-    id: "setup-master",
-    name: "Setup Palco Principale",
-    techContact: "",
-    stageNotes: "",
-    nodes: [
-      { id: "n1", label: "Batteria", role: "musician", x: 50, y: 24 },
-      { id: "n2", label: "Basso", role: "musician", x: 25, y: 38 },
-      { id: "n3", label: "Chitarra", role: "musician", x: 75, y: 38 },
-      { id: "n4", label: "Voce Lead", role: "musician", x: 50, y: 68 },
-      { id: "n5", label: "Spia Front", role: "monitor", x: 50, y: 84 },
-      { id: "n7", label: "IEM Batteria", role: "iem", x: 65, y: 24 },
-      { id: "n6", label: "220V", role: "power", x: 18, y: 22 },
-    ],
-    channels: [],
-    monitors: [],
-  },
-];
 export default function StagePlotBuilder() {
   const [setups, setSetups] = useState<StageSetup[]>(DEFAULT_SETUPS);
   const [activeId, setActiveId] = useState<string>("setup-master");
@@ -274,7 +254,7 @@ export default function StagePlotBuilder() {
   };
   const addStageElement = (role: "musician" | "monitor" | "iem" | "power") => {
     const promptsByRole: Record<StageNode["role"], string> = {
-      musician: "Strumento / Musicista (es. Batteria, Chitarra, Tastiere, Voce):",
+      musician: "Strumento / Musicista (es. Batteria, Chitarra Elettrica, Chitarra Acustica, Basso):",
       monitor: "Nome spia da palco (es. Spia Front SX, Spia Fiati):",
       iem: "Nome sistema In-Ear (es. IEM Batteria, IEM Cori):",
       power: "",
