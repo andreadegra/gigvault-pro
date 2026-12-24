@@ -320,7 +320,7 @@ export default function SetlistManager({
     return raw.replace(chordRegex, "[$1]");
   };
 
-  const handleSearchChordsOnline = () => {
+    const handleSearchChordsOnline = () => {
     if (!formTitle.trim()) {
       alert(t.alertEmptyTitle);
       return;
@@ -328,8 +328,10 @@ export default function SetlistManager({
     const query = encodeURIComponent(
       `${formTitle.trim()} ${formArtist.trim()} testo accordi chords`
     );
-    window.open(`https://google.com{query}`, "_blank", "noopener,noreferrer");
+    const searchUrl = "https://google.com" + query;
+    window.open(searchUrl, "_blank", "noopener,noreferrer");
   };
+
 
   const handlePasteAndFormat = async () => {
     try {
