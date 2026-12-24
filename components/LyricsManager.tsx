@@ -26,11 +26,12 @@ interface LyricsManagerProps {
 }
 
 const SCROLL_SPEEDS = [
-  { level: 1, label: "1x", pxPerTick: 0.4 },
-  { level: 2, label: "2x", pxPerTick: 0.8 },
-  { level: 3, label: "3x", pxPerTick: 1.4 },
-  { level: 4, label: "4x", pxPerTick: 2.2 },
+  { level: 1, label: "1x", pxPerTick: 0.12 },
+  { level: 2, label: "2x", pxPerTick: 0.24 },
+  { level: 3, label: "3x", pxPerTick: 0.40 },
+  { level: 4, label: "4x", pxPerTick: 0.65 },
 ];
+
 
 export default function LyricsManager({
   initialSetlistId,
