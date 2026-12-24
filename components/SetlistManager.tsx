@@ -38,13 +38,8 @@ export interface Setlist {
   songs: SongItem[];
 }
 
-const DEFAULT_SETLISTS: Setlist[] = [
-  {
-    id: "default-1",
-    name: "Scaletta Live Principale",
-    songs: [],
-  },
-];
+const DEFAULT_SETLISTS: Setlist[] = [];
+
 
 const QUICK_SECTIONS = [
   "[Intro]",
