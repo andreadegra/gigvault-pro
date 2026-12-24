@@ -989,7 +989,7 @@ export default function StagePlotBuilder() {
                   ch.source.toLowerCase().includes(query) ||
                   String(ch.channelNum) === query
               );
-              return (
+                           return (
                 <div
                   key={mon.id}
                   className="rounded-xl bg-zinc-950 border border-zinc-800 p-3 space-y-2.5 text-xs"
@@ -1136,18 +1136,6 @@ export default function StagePlotBuilder() {
             })}
           </div>
         )}
-                          <input
-                    type="text"
-                    placeholder="Note linea (es. Click, Riverbero voce...)"
-                    value={mon.notes || ""}
-                    onChange={(e) => updateMonitor(mon.id, { notes: e.target.value })}
-                    className="w-full rounded-lg bg-zinc-900/70 border border-zinc-800 px-2.5 py-1.5 text-[11px] text-zinc-300"
-                  />
-                </div>
-              );
-            })}
-        
-        )}
       </div>
 
       {/* PULSANTE FLOTTANTE PDF FONICO SEMPRE A PORTATA DI POLLICE */}
@@ -1158,11 +1146,6 @@ export default function StagePlotBuilder() {
         <Printer className="h-4 w-4" />
         <span>PDF FONICO</span>
       </button>
-    </div>
-  );
-}
-
-      </div>
     </div>
   );
 }
