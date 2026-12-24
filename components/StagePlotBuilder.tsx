@@ -73,8 +73,8 @@ const DEFAULT_SETUPS: StageSetup[] = [
       { id: "c6", channelNum: 6, source: "Voce Lead", micOrDi: "SM58 / Beta 58", phantom48v: false, notes: "Asta giraffa" },
     ],
     monitors: [
-      { id: "m1", auxName: "AUX 1", recipient: "Voce Lead", type: "Wedge (Spia)", mixRequest: "Voce alta, Chitarra, un po' di Cassa" },
-      { id: "m2", auxName: "AUX 2", recipient: "Batteria", type: "In-Ear Monitor (IEM)", mixRequest: "Click + Basso + Voce guida" },
+      { id: "m1", auxName: "AUX 1", recipient: "Spia: Voce Lead", type: "Wedge (Spia)", mixRequest: "Voce alta, Chitarra, un po' di Cassa" },
+      { id: "m2", auxName: "AUX 2", recipient: "IEM: Batteria", type: "In-Ear Monitor (IEM)", mixRequest: "Click + Basso + Voce guida" },
     ],
   },
 ];
@@ -103,8 +103,13 @@ export default function StagePlotBuilder() {
 
   const activeSetup = setups.find((s) => s.id === activeId) || setups[0];
 
-  // Elenco dinamico dei musicisti già presenti sulla piantina
+  // Musicisti presenti sulla mappa
   const musicianNodes = activeSetup.nodes.filter((n) => n.role === "musician");
+  // Spie e IEM già posizionati sulla mappa (es. "IEM: Batteria", "Spia: Voce Lead")
+  const stageMonitorNodes = activeSetup.nodes.filter(
+    (n) => n.role === "monitor" || n.role === "iem"
+  );
+
   const activeTarget =
     selectedMonitorTarget && musicianNodes.some((m) => m.label === selectedMonitorTarget)
       ? selectedMonitorTarget
@@ -170,7 +175,6 @@ export default function StagePlotBuilder() {
     updateCurrent({ nodes: [...activeSetup.nodes, newNode] });
   };
 
-  // Aggiunge Spia o In-Ear usando il nome del musicista selezionato dalla mappa
   const addMonitorOrIem = (role: "monitor" | "iem") => {
     if (!activeTarget) {
       alert("Inserisci prima almeno un Musicista sulla mappa del palco!");
@@ -221,13 +225,25 @@ export default function StagePlotBuilder() {
     updateCurrent({ channels: filtered });
   };
 
+  // Quando aggiungi una linea Aux, pesca il primo monitor/IEM della mappa non ancora assegnato
   const addMonitor = () => {
     const nextAux = activeSetup.monitors.length + 1;
+    const alreadyAssigned = new Set(activeSetup.monitors.map((m) => m.recipient));
+    const nextUnassigned =
+      stageMonitorNodes.find((n) => !alreadyAssigned.has(n.label)) ||
+      stageMonitorNodes[0];
+
+    const defaultRecipient = nextUnassigned ? nextUnassigned.label : "Spia: Voce Lead";
+    const defaultType: MonitorSend["type"] =
+      nextUnassigned?.role === "iem" || defaultRecipient.startsWith("IEM:")
+        ? "In-Ear Monitor (IEM)"
+        : "Wedge (Spia)";
+
     const newMon: MonitorSend = {
       id: `mon-${Date.now()}`,
       auxName: `AUX ${nextAux}`,
-      recipient: musicianNodes[0]?.label || "Voce Lead",
-      type: "Wedge (Spia)",
+      recipient: defaultRecipient,
+      type: defaultType,
       mixRequest: "Voce + Strumento proprio",
     };
     updateCurrent({ monitors: [...activeSetup.monitors, newMon] });
@@ -516,8 +532,8 @@ export default function StagePlotBuilder() {
 
         <div className="space-y-2">
           {activeSetup.monitors.map((mon) => {
-            const recipientExists = musicianNodes.some(
-              (m) => m.label === mon.recipient
+            const existsOnStage = stageMonitorNodes.some(
+              (n) => n.label === mon.recipient
             );
 
             return (
@@ -533,15 +549,28 @@ export default function StagePlotBuilder() {
                 />
                 <select
                   value={mon.recipient}
-                  onChange={(e) => updateMonitor(mon.id, { recipient: e.target.value })}
+                  onChange={(e) => {
+                    const chosenLabel = e.target.value;
+                    const chosenNode = stageMonitorNodes.find(
+                      (n) => n.label === chosenLabel
+                    );
+                    const autoType: MonitorSend["type"] =
+                      chosenNode?.role === "iem" || chosenLabel.startsWith("IEM:")
+                        ? "In-Ear Monitor (IEM)"
+                        : "Wedge (Spia)";
+                    updateMonitor(mon.id, {
+                      recipient: chosenLabel,
+                      type: autoType,
+                    });
+                  }}
                   className="md:col-span-3 rounded-lg bg-zinc-900 border border-zinc-700 px-2.5 py-1.5 font-semibold text-white"
                 >
-                  {!recipientExists && mon.recipient && (
+                  {!existsOnStage && mon.recipient && (
                     <option value={mon.recipient}>{mon.recipient}</option>
                   )}
-                  {musicianNodes.map((m) => (
-                    <option key={m.id} value={m.label}>
-                      {m.label}
+                  {stageMonitorNodes.map((n) => (
+                    <option key={n.id} value={n.label}>
+                      {n.label}
                     </option>
                   ))}
                 </select>
