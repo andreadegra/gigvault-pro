@@ -74,16 +74,131 @@ const DEFAULT_PLOTS: StagePlotConfig[] = [
   },
 ];
 
-const INSTRUMENT_OPTIONS = [
-  { value: "drum", label: "Batteria" },
-  { value: "bass", label: "Basso" },
-  { value: "guitar", label: "Chitarra" },
-  { value: "keys", label: "Tastiere / Synth" },
-  { value: "mic", label: "Voce / Fiati" },
-  { value: "other", label: "Altro Strumento" },
-];
+const TEXTS = {
+  it: {
+    intro: "Disegna la pianta del palco, compila canali input/aux ed esporta il PDF per il fonico.",
+    newPlotBtn: "Nuovo",
+    clonePlotBtn: "Clona",
+    promptNewPlot: "Nome nuova configurazione palco:",
+    promptClonePlot: "Nome copia configurazione:",
+    confirmDeletePlot: "Eliminare",
+    headerTitle: "Intestazione Scheda Tecnica",
+    lblSetupName: "Nome Configurazione",
+    lblContact: "Contatto Referente Tecnico",
+    phContact: "Nome e Telefono referente band",
+    lblNotes: "Note Generali Palco & Corrente",
+    phNotes: "Es. Richieste prese 220V Schuko, pedana batteria...",
+    tabMap: "Mappa",
+    tabInputs: "Input",
+    tabAux: "Aux",
+    mapTitle: "Pianta Palco",
+    btnInstrument: "Strumento",
+    btnWedge: "Spia",
+    btnIem: "IEM",
+    btnPower: "220V",
+    defInstrument: "Strumento",
+    defWedge: "Spia Monitor",
+    defIem: "IEM",
+    defPower: "220V",
+    promptLabel: "Etichetta per",
+    stageBack: "FONDO PALCO",
+    stageFront: "▼ FRONTE PALCO / PUBBLICO ▼",
+    emptyStage:
+      "Palco vuoto. Usa i pulsanti qui sopra per posizionare strumenti, spie, IEM e prese 220V.",
+    btnRemove: "Rimuovi",
+    inputTitle: "Input List",
+    channelsCount: "canali",
+    addChannel: "Aggiungi Canale",
+    emptyInputs: "Nessun canale inserito nella Input List.",
+    phInstrument: "Strumento / Voce",
+    phMic: "Mic / DI",
+    phStand: "Asta",
+    defStand: "Asta Giraffa",
+    auxTitle: "Monitor & Aux Sends",
+    addLine: "Aggiungi Linea",
+    emptyAux: "Nessuna linea monitor / IEM configurata.",
+    phMusician: "Musicista / Postazione",
+    optWedge: "Spia a terra (Wedge)",
+    phAuxNotes: "Richieste mix...",
+    pdfBtn: "PDF FONICO",
+    instDrum: "Batteria",
+    instBass: "Basso",
+    instGuitar: "Chitarra",
+    instKeys: "Tastiere / Synth",
+    instMic: "Voce / Fiati",
+    instOther: "Altro Strumento",
+  },
+  en: {
+    intro: "Design your stage layout, fill in input/aux channels and export the sound engineer PDF.",
+    newPlotBtn: "New",
+    clonePlotBtn: "Clone",
+    promptNewPlot: "New stage setup name:",
+    promptClonePlot: "Cloned setup name:",
+    confirmDeletePlot: "Delete",
+    headerTitle: "Tech Rider Header",
+    lblSetupName: "Setup Name",
+    lblContact: "Technical Contact",
+    phContact: "Band contact name & phone",
+    lblNotes: "General Stage & Power Notes",
+    phNotes: "E.g. 220V/110V outlets required, drum riser...",
+    tabMap: "Map",
+    tabInputs: "Inputs",
+    tabAux: "Aux",
+    mapTitle: "Stage Plot",
+    btnInstrument: "Instr.",
+    btnWedge: "Wedge",
+    btnIem: "IEM",
+    btnPower: "Power",
+    defInstrument: "Instrument",
+    defWedge: "Stage Wedge",
+    defIem: "IEM",
+    defPower: "Power",
+    promptLabel: "Label for",
+    stageBack: "UPSTAGE / BACK",
+    stageFront: "▼ DOWNSTAGE / AUDIENCE ▼",
+    emptyStage:
+      "Empty stage. Use the buttons above to place instruments, wedges, IEMs and power drops.",
+    btnRemove: "Remove",
+    inputTitle: "Input List",
+    channelsCount: "channels",
+    addChannel: "Add Channel",
+    emptyInputs: "No channels added to the Input List yet.",
+    phInstrument: "Instrument / Vocal",
+    phMic: "Mic / DI",
+    phStand: "Stand",
+    defStand: "Boom Stand",
+    auxTitle: "Monitors & Aux Sends",
+    addLine: "Add Line",
+    emptyAux: "No monitor / IEM lines configured yet.",
+    phMusician: "Musician / Position",
+    optWedge: "Floor Wedge",
+    phAuxNotes: "Mix requests...",
+    pdfBtn: "SOUND PDF",
+    instDrum: "Drums",
+    instBass: "Bass",
+    instGuitar: "Guitar",
+    instKeys: "Keys / Synth",
+    instMic: "Vocals / Horns",
+    instOther: "Other Instrument",
+  },
+};
 
-export default function StagePlotBuilder() {
+export default function StagePlotBuilder({
+  lang = "it",
+}: {
+  lang?: "it" | "en";
+}) {
+  const t = TEXTS[lang];
+
+  const INSTRUMENT_OPTIONS = [
+    { value: "drum", label: t.instDrum },
+    { value: "bass", label: t.instBass },
+    { value: "guitar", label: t.instGuitar },
+    { value: "keys", label: t.instKeys },
+    { value: "mic", label: t.instMic },
+    { value: "other", label: t.instOther },
+  ];
+
   const [plots, setPlots] = useState<StagePlotConfig[]>(DEFAULT_PLOTS);
   const [activePlotId, setActivePlotId] = useState<string>("plot-default-1");
   const [isLoaded, setIsLoaded] = useState(false);
@@ -133,13 +248,13 @@ export default function StagePlotBuilder() {
 
   const handleAddElement = (category: ElementCategory) => {
     const defaultLabels: Record<ElementCategory, string> = {
-      instrument: "Strumento",
-      wedge: "Spia Monitor",
-      iem: "IEM",
-      power: "220V",
+      instrument: t.defInstrument,
+      wedge: t.defWedge,
+      iem: t.defIem,
+      power: t.defPower,
     };
     const label = prompt(
-      `Etichetta per ${defaultLabels[category]}:`,
+      `${t.promptLabel} ${defaultLabels[category]}:`,
       defaultLabels[category]
     );
     if (!label || !label.trim()) return;
@@ -184,7 +299,7 @@ export default function StagePlotBuilder() {
       ch: nextCh,
       instrument: "",
       micOrDi: "SM58 / DI",
-      stand: "Asta Giraffa",
+      stand: t.defStand,
       phantom48v: false,
     };
     updateActivePlot((plot) => ({ ...plot, inputs: [...plot.inputs, newRow] }));
@@ -242,6 +357,9 @@ export default function StagePlotBuilder() {
 
   return (
     <div className="space-y-2.5 pb-24">
+      {/* Breve Descrizione Sezione */}
+      <p className="no-print text-xs text-zinc-400 px-1">{t.intro}</p>
+
       {/* Barra Configurazioni su UNA SOLA RIGA */}
       <div className="no-print flex items-center gap-1.5 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-2">
         <select
@@ -261,7 +379,7 @@ export default function StagePlotBuilder() {
 
         <button
           onClick={() => {
-            const name = prompt("Nome nuova configurazione palco:");
+            const name = prompt(t.promptNewPlot);
             if (!name || !name.trim()) return;
             const newPlot: StagePlotConfig = {
               id: `plot-${Date.now()}`,
@@ -275,18 +393,18 @@ export default function StagePlotBuilder() {
             setPlots((prev) => [...prev, newPlot]);
             setActivePlotId(newPlot.id);
           }}
-          title="Nuova Configurazione"
+          title={t.newPlotBtn}
           className="shrink-0 flex items-center gap-1 rounded-xl bg-zinc-800 hover:bg-zinc-700 px-2.5 py-2 text-xs font-bold text-zinc-200 border border-zinc-700"
         >
           <Plus className="h-3.5 w-3.5 text-emerald-400" />
-          <span className="hidden sm:inline">Nuovo</span>
+          <span className="hidden sm:inline">{t.newPlotBtn}</span>
         </button>
 
         <button
           onClick={() => {
             const name = prompt(
-              "Nome copia configurazione:",
-              `${activePlot.name} (Copia)`
+              t.promptClonePlot,
+              `${activePlot.name} (Copy)`
             );
             if (!name || !name.trim()) return;
             const copy: StagePlotConfig = {
@@ -297,22 +415,23 @@ export default function StagePlotBuilder() {
             setPlots((prev) => [...prev, copy]);
             setActivePlotId(copy.id);
           }}
-          title="Clona Configurazione"
+          title={t.clonePlotBtn}
           className="shrink-0 flex items-center gap-1 rounded-xl bg-zinc-800 hover:bg-zinc-700 px-2.5 py-2 text-xs font-bold text-zinc-200 border border-zinc-700"
         >
           <Copy className="h-3.5 w-3.5 text-emerald-400" />
-          <span className="hidden sm:inline">Clona</span>
+          <span className="hidden sm:inline">{t.clonePlotBtn}</span>
         </button>
 
         {plots.length > 1 && (
           <button
             onClick={() => {
-              if (!confirm(`Eliminare "${activePlot.name}"?`)) return;
+              if (!confirm(`${t.confirmDeletePlot} "${activePlot.name}"?`))
+                return;
               const rem = plots.filter((p) => p.id !== activePlot.id);
               setPlots(rem);
               setActivePlotId(rem[0].id);
             }}
-            title="Elimina Configurazione"
+            title={t.confirmDeletePlot}
             className="shrink-0 p-2 rounded-xl bg-zinc-800 hover:bg-red-500/20 text-zinc-400 hover:text-red-400 border border-zinc-700"
           >
             <Trash2 className="h-3.5 w-3.5" />
@@ -330,7 +449,7 @@ export default function StagePlotBuilder() {
           <div className="flex items-center gap-2 min-w-0">
             <FileText className="h-4 w-4 shrink-0 text-emerald-400" />
             <span className="text-xs font-black text-white truncate">
-              Intestazione Scheda Tecnica
+              {t.headerTitle}
             </span>
             {activePlot.contact && (
               <span className="hidden sm:inline text-[11px] text-zinc-400 truncate">
@@ -353,7 +472,7 @@ export default function StagePlotBuilder() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
             <div>
               <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
-                Nome Configurazione
+                {t.lblSetupName}
               </label>
               <input
                 type="text"
@@ -366,11 +485,11 @@ export default function StagePlotBuilder() {
             </div>
             <div>
               <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
-                Contatto Referente Tecnico
+                {t.lblContact}
               </label>
               <input
                 type="text"
-                placeholder="Nome e Telefono referente band"
+                placeholder={t.phContact}
                 value={activePlot.contact}
                 onChange={(e) =>
                   updateActivePlot((p) => ({ ...p, contact: e.target.value }))
@@ -382,11 +501,11 @@ export default function StagePlotBuilder() {
 
           <div>
             <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
-              Note Generali Palco & Corrente
+              {t.lblNotes}
             </label>
             <input
               type="text"
-              placeholder="Es. Richieste prese 220V Schuko, pedana batteria..."
+              placeholder={t.phNotes}
               value={activePlot.generalNotes}
               onChange={(e) =>
                 updateActivePlot((p) => ({ ...p, generalNotes: e.target.value }))
@@ -408,7 +527,9 @@ export default function StagePlotBuilder() {
           }`}
         >
           <LayoutGrid className="h-3.5 w-3.5" />
-          <span>Mappa ({activePlot.elements.length})</span>
+          <span>
+            {t.tabMap} ({activePlot.elements.length})
+          </span>
         </button>
 
         <button
@@ -420,7 +541,9 @@ export default function StagePlotBuilder() {
           }`}
         >
           <ListOrdered className="h-3.5 w-3.5" />
-          <span>Input ({activePlot.inputs.length})</span>
+          <span>
+            {t.tabInputs} ({activePlot.inputs.length})
+          </span>
         </button>
 
         <button
@@ -432,41 +555,50 @@ export default function StagePlotBuilder() {
           }`}
         >
           <SlidersHorizontal className="h-3.5 w-3.5" />
-          <span>Aux ({activePlot.auxes.length})</span>
+          <span>
+            {t.tabAux} ({activePlot.auxes.length})
+          </span>
         </button>
       </div>
       {subTab === "map" && (
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-3.5 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <h3 className="text-xs sm:text-sm font-black text-white flex items-center gap-1.5">
               <LayoutGrid className="h-4 w-4 text-emerald-400" />
-              <span>Pianta Palco ({activePlot.elements.length})</span>
+              <span>
+                {t.mapTitle} ({activePlot.elements.length})
+              </span>
             </h3>
 
-            <div className="no-print flex flex-wrap items-center gap-1.5">
+            {/* 4 Pulsanti su UNA SOLA RIGA anche su mobile */}
+            <div className="no-print grid grid-cols-4 gap-1 w-full sm:w-auto">
               <button
                 onClick={() => handleAddElement("instrument")}
-                className="flex items-center gap-1 rounded-full bg-amber-300/20 hover:bg-amber-300/30 border border-amber-300/50 px-2.5 py-1 text-[11px] font-black text-amber-200 transition"
+                className="flex items-center justify-center gap-1 rounded-full bg-amber-300/20 hover:bg-amber-300/30 border border-amber-300/50 px-2 py-1.5 text-[10px] sm:text-[11px] font-black text-amber-200 transition truncate"
               >
-                <Plus className="h-3 w-3" /> Strumento / Voce
+                <Plus className="h-3 w-3 shrink-0" />
+                <span className="truncate">{t.btnInstrument}</span>
               </button>
               <button
                 onClick={() => handleAddElement("wedge")}
-                className="flex items-center gap-1 rounded-full bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/40 px-2.5 py-1 text-[11px] font-bold text-sky-300 transition"
+                className="flex items-center justify-center gap-1 rounded-full bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/40 px-2 py-1.5 text-[10px] sm:text-[11px] font-bold text-sky-300 transition truncate"
               >
-                <Speaker className="h-3 w-3" /> + Spia
+                <Speaker className="h-3 w-3 shrink-0" />
+                <span className="truncate">+ {t.btnWedge}</span>
               </button>
               <button
                 onClick={() => handleAddElement("iem")}
-                className="flex items-center gap-1 rounded-full bg-violet-500/15 hover:bg-violet-500/25 border border-violet-400/40 px-2.5 py-1 text-[11px] font-bold text-violet-300 transition"
+                className="flex items-center justify-center gap-1 rounded-full bg-violet-500/15 hover:bg-violet-500/25 border border-violet-400/40 px-2 py-1.5 text-[10px] sm:text-[11px] font-bold text-violet-300 transition truncate"
               >
-                <Headphones className="h-3 w-3" /> + In-Ear
+                <Headphones className="h-3 w-3 shrink-0" />
+                <span className="truncate">+ {t.btnIem}</span>
               </button>
               <button
                 onClick={() => handleAddElement("power")}
-                className="flex items-center gap-1 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 px-2.5 py-1 text-[11px] font-bold text-emerald-300 transition"
+                className="flex items-center justify-center gap-1 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 px-2 py-1.5 text-[10px] sm:text-[11px] font-bold text-emerald-300 transition truncate"
               >
-                <Zap className="h-3 w-3" /> 220V
+                <Zap className="h-3 w-3 shrink-0" />
+                <span className="truncate">{t.btnPower}</span>
               </button>
             </div>
           </div>
@@ -484,15 +616,15 @@ export default function StagePlotBuilder() {
             className="relative h-[340px] sm:h-[420px] w-full rounded-2xl border border-zinc-800 bg-zinc-950 overflow-hidden select-none touch-none"
           >
             <span className="absolute top-2 left-3 text-[10px] font-mono font-bold uppercase tracking-widest text-zinc-600">
-              FONDO PALCO
+              {t.stageBack}
             </span>
             <span className="absolute bottom-2 inset-x-0 text-center text-[10px] font-mono font-bold uppercase tracking-widest text-zinc-500">
-              ▼ FRONTE PALCO / PUBBLICO ▼
+              {t.stageFront}
             </span>
 
             {activePlot.elements.length === 0 && (
               <div className="absolute inset-0 flex items-center justify-center text-xs text-zinc-500 px-6 text-center">
-                Palco vuoto. Usa i pulsanti qui sopra per posizionare strumenti, spie, IEM e prese 220V.
+                {t.emptyStage}
               </div>
             )}
 
@@ -590,7 +722,7 @@ export default function StagePlotBuilder() {
                 onClick={() => handleDeleteElement(selectedEl.id)}
                 className="flex items-center gap-1 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 px-2.5 py-1.5 text-xs font-bold text-red-400"
               >
-                <Trash2 className="h-3.5 w-3.5" /> Rimuovi
+                <Trash2 className="h-3.5 w-3.5" /> {t.btnRemove}
               </button>
             </div>
           )}
@@ -629,19 +761,19 @@ export default function StagePlotBuilder() {
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-4 space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-black text-white">
-              Input List ({activePlot.inputs.length} canali)
+              {t.inputTitle} ({activePlot.inputs.length} {t.channelsCount})
             </h3>
             <button
               onClick={handleAddInput}
               className="flex items-center gap-1 rounded-xl bg-emerald-400 hover:bg-emerald-300 px-3 py-1.5 text-xs font-black text-zinc-950"
             >
-              <Plus className="h-3.5 w-3.5" /> Aggiungi Canale
+              <Plus className="h-3.5 w-3.5" /> {t.addChannel}
             </button>
           </div>
 
           {activePlot.inputs.length === 0 ? (
             <p className="py-8 text-center text-xs text-zinc-500">
-              Nessun canale inserito nella Input List.
+              {t.emptyInputs}
             </p>
           ) : (
             <div className="space-y-2">
@@ -667,7 +799,7 @@ export default function StagePlotBuilder() {
                   />
                   <input
                     type="text"
-                    placeholder="Strumento / Voce"
+                    placeholder={t.phInstrument}
                     value={row.instrument}
                     onChange={(e) =>
                       updateActivePlot((p) => ({
@@ -683,7 +815,7 @@ export default function StagePlotBuilder() {
                   />
                   <input
                     type="text"
-                    placeholder="Mic / DI"
+                    placeholder={t.phMic}
                     value={row.micOrDi}
                     onChange={(e) =>
                       updateActivePlot((p) => ({
@@ -699,7 +831,7 @@ export default function StagePlotBuilder() {
                   />
                   <input
                     type="text"
-                    placeholder="Asta"
+                    placeholder={t.phStand}
                     value={row.stand}
                     onChange={(e) =>
                       updateActivePlot((p) => ({
@@ -755,19 +887,19 @@ export default function StagePlotBuilder() {
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-4 space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-black text-white">
-              Monitor & Aux Sends ({activePlot.auxes.length})
+              {t.auxTitle} ({activePlot.auxes.length})
             </h3>
             <button
               onClick={handleAddAux}
               className="flex items-center gap-1 rounded-xl bg-emerald-400 hover:bg-emerald-300 px-3 py-1.5 text-xs font-black text-zinc-950"
             >
-              <Plus className="h-3.5 w-3.5" /> Aggiungi Linea
+              <Plus className="h-3.5 w-3.5" /> {t.addLine}
             </button>
           </div>
 
           {activePlot.auxes.length === 0 ? (
             <p className="py-8 text-center text-xs text-zinc-500">
-              Nessuna linea monitor / IEM configurata.
+              {t.emptyAux}
             </p>
           ) : (
             <div className="space-y-2">
@@ -793,7 +925,7 @@ export default function StagePlotBuilder() {
                   />
                   <input
                     type="text"
-                    placeholder="Musicista / Postazione"
+                    placeholder={t.phMusician}
                     value={row.musician}
                     onChange={(e) =>
                       updateActivePlot((p) => ({
@@ -824,13 +956,13 @@ export default function StagePlotBuilder() {
                     }
                     className="col-span-5 sm:col-span-3 rounded-lg bg-zinc-900 border border-zinc-700 px-2.5 py-1.5 text-xs text-zinc-200"
                   >
-                    <option value="Wedge">Spia a terra (Wedge)</option>
+                    <option value="Wedge">{t.optWedge}</option>
                     <option value="IEM Stereo">IEM Stereo</option>
                     <option value="IEM Mono">IEM Mono</option>
                   </select>
                   <input
                     type="text"
-                    placeholder="Richieste mix..."
+                    placeholder={t.phAuxNotes}
                     value={row.notes}
                     onChange={(e) =>
                       updateActivePlot((p) => ({
@@ -869,7 +1001,7 @@ export default function StagePlotBuilder() {
         className="no-print fixed bottom-20 right-4 md:bottom-6 md:right-6 z-40 flex items-center gap-2 rounded-full bg-amber-200 hover:bg-amber-100 active:scale-95 px-4 py-3 text-xs font-extrabold text-zinc-950 shadow-xl shadow-black/70 border border-amber-300/80"
       >
         <Printer className="h-4 w-4" />
-        <span>PDF FONICO</span>
+        <span>{t.pdfBtn}</span>
       </button>
     </div>
   );
