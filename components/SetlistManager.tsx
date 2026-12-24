@@ -182,7 +182,7 @@ useEffect(() => {
     }, 30);
     return () => clearInterval(timer);
   }, [isScrolling, scrollSpeed, view, songMode]);
-  const insertTag = (
+const insertTag = (
     ta: HTMLTextAreaElement | null,
     currentVal: string,
     onChangeVal: (v: string) => void,
@@ -193,16 +193,18 @@ useEffect(() => {
       onChangeVal(currentVal + prefix + tagText);
       return;
     }
+    const prevScrollTop = ta.scrollTop;
     const start = ta.selectionStart ?? currentVal.length;
     const end = ta.selectionEnd ?? currentVal.length;
     const needsNewline = start > 0 && currentVal[start - 1] !== "\n";
     const insertion = (needsNewline ? "\n" : "") + tagText;
     onChangeVal(currentVal.slice(0, start) + insertion + currentVal.slice(end));
-    requestAnimationFrame(() => {
-      ta.focus();
+    setTimeout(() => {
+      ta.focus({ preventScroll: true });
       const pos = start + insertion.length;
       ta.setSelectionRange(pos, pos);
-    });
+      ta.scrollTop = prevScrollTop;
+    }, 0);
   };
 
   const handleSaveNewSong = (e: React.FormEvent) => {
