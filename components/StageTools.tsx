@@ -4,46 +4,60 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
   Play,
   Square,
+  Minus,
+  Plus,
   Mic,
   MicOff,
   Timer,
   Sliders,
-  Plus,
-  Minus,
 } from "lucide-react";
 import { playClickSound, ClickSoundType } from "@/lib/audioEngine";
 
-const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+const NOTE_STRINGS = [
+  "C",
+  "C#",
+  "D",
+  "D#",
+  "E",
+  "F",
+  "F#",
+  "G",
+  "G#",
+  "A",
+  "A#",
+  "B",
+];
 
-function autoCorrelate(buffer: Float32Array, sampleRate: number): number {
-  let size = buffer.length;
+function autoCorrelate(buf: Float32Array, sampleRate: number): number {
+  let size = buf.length;
   let rms = 0;
   for (let i = 0; i < size; i++) {
-    const val = buffer[i];
+    const val = buf[i];
     rms += val * val;
   }
   rms = Math.sqrt(rms / size);
-  if (rms < 0.015) return -1;
+  if (rms < 0.012) return -1;
 
   let r1 = 0;
   let r2 = size - 1;
   const thres = 0.2;
   for (let i = 0; i < size / 2; i++) {
-    if (Math.abs(buffer[i]) < thres) {
+    if (Math.abs(buf[i]) < thres) {
       r1 = i;
       break;
     }
   }
   for (let i = 1; i < size / 2; i++) {
-    if (Math.abs(buffer[size - i]) < thres) {
+    if (Math.abs(buf[size - i]) < thres) {
       r2 = size - i;
       break;
     }
   }
 
-  const trimmed = buffer.slice(r1, r2);
+  const trimmed = buf.slice(r1, r2);
   size = trimmed.length;
-  const c = new Array(size).fill(0);
+
+  const c = new Array<number>(size).fill(0);
   for (let i = 0; i < size; i++) {
     for (let j = 0; j < size - i; j++) {
       c[i] = c[i] + trimmed[j] * trimmed[j + i];
@@ -72,9 +86,11 @@ function autoCorrelate(buffer: Float32Array, sampleRate: number): number {
 }
 
 export default function StageTools() {
-  const [subTab, setSubTab] = useState<"metronome" | "tuner">("metronome");
+  const [activeTool, setActiveTool] = useState<"metronome" | "tuner">(
+    "metronome"
+  );
 
-  // Stati Metronomo
+  // Stato Metronomo
   const [bpm, setBpm] = useState<number>(120);
   const [beatsPerMeasure, setBeatsPerMeasure] = useState<number>(4);
   const [soundType, setSoundType] = useState<ClickSoundType>("woodblock");
@@ -87,27 +103,24 @@ export default function StageTools() {
   const timerIDRef = useRef<number | null>(null);
   const tapTimesRef = useRef<number[]>([]);
 
-  // Stati Accordatore
-  const [isTuning, setIsTuning] = useState<boolean>(false);
-  const [detectedNote, setDetectedNote] = useState<string>("--");
-  const [detectedOctave, setDetectedOctave] = useState<string>("");
-  const [detectedCents, setDetectedCents] = useState<number>(0);
-  const [detectedFreq, setDetectedFreq] = useState<number>(0);
-  const [tunerError, setTunerError] = useState<string>("");
-
-  const tunerCtxRef = useRef<AudioContext | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const rafRef = useRef<number | null>(null);
-
   const scheduler = useCallback(() => {
     const ctx = audioCtxRef.current;
     if (!ctx) return;
+
     while (nextNoteTimeRef.current < ctx.currentTime + 0.1) {
       const beatNumber = currentBeatRef.current;
       playClickSound(ctx, nextNoteTimeRef.current, beatNumber === 0, soundType);
-      const delayMs = Math.max(0, (nextNoteTimeRef.current - ctx.currentTime) * 1000);
-      setTimeout(() => setCurrentBeat(beatNumber + 1), delayMs);
-      nextNoteTimeRef.current += 60.0 / bpm;
+
+      const delayMs = Math.max(
+        0,
+        (nextNoteTimeRef.current - ctx.currentTime) * 1000
+      );
+      setTimeout(() => {
+        setCurrentBeat(beatNumber + 1);
+      }, delayMs);
+
+      const secondsPerBeat = 60.0 / bpm;
+      nextNoteTimeRef.current += secondsPerBeat;
       currentBeatRef.current = (beatNumber + 1) % beatsPerMeasure;
     }
     timerIDRef.current = window.setTimeout(scheduler, 25);
@@ -118,10 +131,13 @@ export default function StageTools() {
       if (!audioCtxRef.current) {
         const AudioCtx =
           window.AudioContext ||
-          (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+          (window as unknown as { webkitAudioContext: typeof AudioContext })
+            .webkitAudioContext;
         audioCtxRef.current = new AudioCtx();
       }
-      if (audioCtxRef.current.state === "suspended") audioCtxRef.current.resume();
+      if (audioCtxRef.current.state === "suspended") {
+        audioCtxRef.current.resume();
+      }
       currentBeatRef.current = 0;
       nextNoteTimeRef.current = audioCtxRef.current.currentTime + 0.05;
       scheduler();
@@ -129,154 +145,165 @@ export default function StageTools() {
       if (timerIDRef.current) clearTimeout(timerIDRef.current);
       setCurrentBeat(0);
     }
+
     return () => {
       if (timerIDRef.current) clearTimeout(timerIDRef.current);
     };
   }, [isPlaying, scheduler]);
+
   const handleTapTempo = () => {
     const now = performance.now();
     const taps = tapTimesRef.current;
     if (taps.length > 0 && now - taps[taps.length - 1] > 2000) {
-      tapTimesRef.current = [now];
-      return;
+      tapTimesRef.current = [];
     }
-    taps.push(now);
-    if (taps.length > 5) taps.shift();
-    if (taps.length >= 2) {
-      let sum = 0;
-      for (let i = 1; i < taps.length; i++) sum += taps[i] - taps[i - 1];
-      const avgMs = sum / (taps.length - 1);
-      const calculated = Math.round(60000 / avgMs);
-      setBpm(Math.min(260, Math.max(30, calculated)));
+    tapTimesRef.current.push(now);
+    if (tapTimesRef.current.length > 5) {
+      tapTimesRef.current.shift();
+    }
+    if (tapTimesRef.current.length >= 2) {
+      const intervals: number[] = [];
+      for (let i = 1; i < tapTimesRef.current.length; i++) {
+        intervals.push(tapTimesRef.current[i] - tapTimesRef.current[i - 1]);
+      }
+      const avgMs = intervals.reduce((a, b) => a + b, 0) / intervals.length;
+      const calculatedBpm = Math.min(280, Math.max(30, Math.round(60000 / avgMs)));
+      setBpm(calculatedBpm);
     }
   };
+  // Stato Accordatore
+  const [isTunerActive, setIsTunerActive] = useState(false);
+  const [detectedNote, setDetectedNote] = useState<string>("--");
+  const [detectedOctave, setDetectedOctave] = useState<number | null>(null);
+  const [detectedFreq, setDetectedFreq] = useState<number>(0);
+  const [centsOff, setCentsOff] = useState<number>(0);
+  const [tunerError, setTunerError] = useState<string>("");
+
+  const tunerCtxRef = useRef<AudioContext | null>(null);
+  const tunerStreamRef = useRef<MediaStream | null>(null);
+  const tunerRafRef = useRef<number | null>(null);
 
   const stopTuner = useCallback(() => {
-    if (rafRef.current) cancelAnimationFrame(rafRef.current);
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach((t) => t.stop());
-      streamRef.current = null;
+    if (tunerRafRef.current) cancelAnimationFrame(tunerRafRef.current);
+    if (tunerStreamRef.current) {
+      tunerStreamRef.current.getTracks().forEach((track) => track.stop());
+      tunerStreamRef.current = null;
     }
     if (tunerCtxRef.current) {
       tunerCtxRef.current.close();
       tunerCtxRef.current = null;
     }
-    setIsTuning(false);
+    setIsTunerActive(false);
     setDetectedNote("--");
-    setDetectedOctave("");
-    setDetectedCents(0);
+    setDetectedOctave(null);
     setDetectedFreq(0);
+    setCentsOff(0);
   }, []);
 
   const startTuner = async () => {
     setTunerError("");
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      streamRef.current = stream;
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: false,
+          autoGainControl: false,
+          noiseSuppression: false,
+        },
+      });
       const AudioCtx =
         window.AudioContext ||
-        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        (window as unknown as { webkitAudioContext: typeof AudioContext })
+          .webkitAudioContext;
       const ctx = new AudioCtx();
-      tunerCtxRef.current = ctx;
-
       const source = ctx.createMediaStreamSource(stream);
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 2048;
       source.connect(analyser);
 
-      setIsTuning(true);
-      const buffer = new Float32Array(analyser.fftSize);
+      tunerCtxRef.current = ctx;
+      tunerStreamRef.current = stream;
+      setIsTunerActive(true);
 
+      const buffer = new Float32Array(analyser.fftSize);
       const updatePitch = () => {
         analyser.getFloatTimeDomainData(buffer);
         const freq = autoCorrelate(buffer, ctx.sampleRate);
-        if (freq > 40 && freq < 1400) {
-          const noteNum = 12 * (Math.log(freq / 440) / Math.log(2));
-          const midi = Math.round(noteNum) + 69;
-          const noteName = NOTE_NAMES[midi % 12];
-          const octave = Math.floor(midi / 12) - 1;
-          const cents = Math.floor((noteNum - Math.round(noteNum)) * 100);
+        if (freq !== -1 && freq > 40 && freq < 1500) {
+          const noteNum = 12 * (Math.log(freq / 440) / Math.log(2)) + 69;
+          const roundedNote = Math.round(noteNum);
+          const cents = Math.floor((noteNum - roundedNote) * 100);
+          const noteName = NOTE_STRINGS[roundedNote % 12];
+          const octave = Math.floor(roundedNote / 12) - 1;
 
-          setDetectedNote(noteName);
-          setDetectedOctave(String(octave));
-          setDetectedCents(cents);
           setDetectedFreq(Math.round(freq * 10) / 10);
+          setDetectedNote(noteName);
+          setDetectedOctave(octave);
+          setCentsOff(cents);
         }
-        rafRef.current = requestAnimationFrame(updatePitch);
+        tunerRafRef.current = requestAnimationFrame(updatePitch);
       };
-
       updatePitch();
     } catch {
       setTunerError(
-        "Impossibile accedere al microfono. Controlla i permessi del browser."
+        "Permesso microfono negato. Abilita il microfono nel browser per accordare."
       );
-      stopTuner();
     }
   };
 
   useEffect(() => {
-    return () => {
-      stopTuner();
-    };
+    return () => stopTuner();
   }, [stopTuner]);
 
-  const isInTune = isTuning && detectedNote !== "--" && Math.abs(detectedCents) <= 5;
-
   return (
-    <div className="space-y-6 pb-20">
-      {/* Intestazione Utility + Selettore Schede */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
-        <div>
-          <h2 className="text-xl font-black tracking-tight text-white">
-            Utility <span className="text-emerald-400">Palco</span>
-          </h2>
-          <p className="text-xs text-zinc-400">
-            Strumenti essenziali di precisione pronti al volo
-          </p>
-        </div>
+    <div className="space-y-2.5 pb-20">
+      {/* Selettore Compatto Metronomo / Accordatore */}
+      <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900/80 p-1">
+        <button
+          onClick={() => {
+            stopTuner();
+            setActiveTool("metronome");
+          }}
+          className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-black transition ${
+            activeTool === "metronome"
+              ? "bg-emerald-400 text-zinc-950 shadow"
+              : "text-zinc-400 hover:text-white"
+          }`}
+        >
+          <Timer className="h-3.5 w-3.5" />
+          <span>Metronomo</span>
+        </button>
 
-        <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-zinc-950 p-1.5 border border-zinc-800">
-          <button
-            onClick={() => setSubTab("metronome")}
-            className={`flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs sm:text-sm font-black transition ${
-              subTab === "metronome"
-                ? "bg-emerald-400 text-zinc-950 shadow"
-                : "text-zinc-400 hover:text-white"
-            }`}
-          >
-            <Timer className="h-4 w-4" />
-            <span>Metronomo</span>
-          </button>
-
-          <button
-            onClick={() => setSubTab("tuner")}
-            className={`flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs sm:text-sm font-black transition ${
-              subTab === "tuner"
-                ? "bg-emerald-400 text-zinc-950 shadow"
-                : "text-zinc-400 hover:text-white"
-            }`}
-          >
-            <Sliders className="h-4 w-4" />
-            <span>Accordatore</span>
-          </button>
-        </div>
+        <button
+          onClick={() => {
+            setIsPlaying(false);
+            setActiveTool("tuner");
+          }}
+          className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-black transition ${
+            activeTool === "tuner"
+              ? "bg-emerald-400 text-zinc-950 shadow"
+              : "text-zinc-400 hover:text-white"
+          }`}
+        >
+          <Sliders className="h-3.5 w-3.5" />
+          <span>Accordatore</span>
+        </button>
       </div>
-      {subTab === "metronome" ? (
-        <div className="rounded-3xl border border-zinc-800 bg-zinc-900/60 p-6 md:p-8 space-y-8 max-w-2xl mx-auto">
-          {/* Indicatori Beat */}
-          <div className="flex items-center justify-center gap-3">
+      {activeTool === "metronome" ? (
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-3.5 md:p-5 space-y-3.5">
+          {/* LED Battiti */}
+          <div className="flex items-center justify-center gap-2.5 pt-0.5">
             {Array.from({ length: beatsPerMeasure }).map((_, idx) => {
-              const beatNum = idx + 1;
-              const isActive = isPlaying && currentBeat === beatNum;
-              const isFirst = beatNum === 1;
+              const beatIdx = idx + 1;
+              const isActive = isPlaying && currentBeat === beatIdx;
+              const isFirst = beatIdx === 1;
               return (
                 <div
-                  key={beatNum}
-                  className={`h-5 w-5 sm:h-6 sm:w-6 rounded-full transition-all duration-75 ${
+                  key={idx}
+                  className={`h-3.5 w-3.5 rounded-full transition-all duration-75 ${
                     isActive
                       ? isFirst
                         ? "bg-emerald-400 scale-125 shadow-lg shadow-emerald-400/50"
-                        : "bg-emerald-200 scale-110"
+                        : "bg-sky-400 scale-110 shadow-md shadow-sky-400/50"
                       : "bg-zinc-800 border border-zinc-700"
                   }`}
                 />
@@ -284,87 +311,85 @@ export default function StageTools() {
             })}
           </div>
 
-          {/* Display BPM Centrale */}
-          <div className="text-center space-y-2">
-            <div className="flex items-center justify-center gap-4">
-              <button
-                onClick={() => setBpm((b) => Math.max(30, b - 1))}
-                className="flex h-12 w-12 items-center justify-center rounded-2xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-white"
-              >
-                <Minus className="h-5 w-5" />
-              </button>
+          {/* Display BPM + Slider */}
+          <div className="flex items-center justify-center gap-5">
+            <button
+              onClick={() => setBpm((b) => Math.max(30, b - 1))}
+              className="flex h-11 w-11 items-center justify-center rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-white active:scale-95"
+            >
+              <Minus className="h-5 w-5" />
+            </button>
 
-              <div className="min-w-[140px]">
-                <span className="font-mono text-6xl sm:text-7xl font-black tracking-tight text-white">
-                  {bpm}
-                </span>
-                <p className="text-xs font-bold uppercase tracking-widest text-emerald-400 mt-1">
-                  BPM
-                </p>
+            <div className="text-center min-w-[100px]">
+              <div className="font-mono text-5xl font-black tracking-tight text-white leading-none">
+                {bpm}
               </div>
-
-              <button
-                onClick={() => setBpm((b) => Math.min(260, b + 1))}
-                className="flex h-12 w-12 items-center justify-center rounded-2xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-white"
-              >
-                <Plus className="h-5 w-5" />
-              </button>
+              <div className="text-[11px] font-bold uppercase tracking-widest text-emerald-400 mt-1">
+                BPM
+              </div>
             </div>
 
-            <input
-              type="range"
-              min={30}
-              max={260}
-              value={bpm}
-              onChange={(e) => setBpm(Number(e.target.value))}
-              className="w-full max-w-md accent-emerald-400 cursor-pointer mt-4"
-            />
+            <button
+              onClick={() => setBpm((b) => Math.min(280, b + 1))}
+              className="flex h-11 w-11 items-center justify-center rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-white active:scale-95"
+            >
+              <Plus className="h-5 w-5" />
+            </button>
           </div>
 
-          {/* Controlli Play & Tap Tempo */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <input
+            type="range"
+            min={30}
+            max={280}
+            value={bpm}
+            onChange={(e) => setBpm(Number(e.target.value))}
+            className="w-full accent-emerald-400 cursor-pointer"
+          />
+
+          {/* Pulsanti Avvia & Tap affiancati su mobile */}
+          <div className="grid grid-cols-2 gap-2">
             <button
               onClick={() => setIsPlaying(!isPlaying)}
-              className={`flex items-center justify-center gap-2 rounded-2xl py-4 text-base font-black transition shadow-lg ${
+              className={`flex items-center justify-center gap-1.5 rounded-xl py-3 text-xs sm:text-sm font-black shadow transition active:scale-95 ${
                 isPlaying
                   ? "bg-red-500 hover:bg-red-400 text-white"
-                  : "bg-emerald-400 hover:bg-emerald-300 text-zinc-950 shadow-emerald-400/20"
+                  : "bg-emerald-400 hover:bg-emerald-300 text-zinc-950"
               }`}
             >
               {isPlaying ? (
                 <>
-                  <Square className="h-5 w-5 fill-current" /> STOP CLICK
+                  <Square className="h-4 w-4 fill-current" /> FERMA
                 </>
               ) : (
                 <>
-                  <Play className="h-5 w-5 fill-current" /> AVVIA CLICK
+                  <Play className="h-4 w-4 fill-current" /> AVVIA CLICK
                 </>
               )}
             </button>
 
             <button
               onClick={handleTapTempo}
-              className="flex items-center justify-center gap-2 rounded-2xl border border-emerald-400/30 bg-emerald-400/10 hover:bg-emerald-400/20 py-4 text-base font-black text-emerald-300 transition active:scale-95"
+              className="rounded-xl border border-emerald-400/40 bg-emerald-400/10 hover:bg-emerald-400/20 py-3 text-xs sm:text-sm font-black text-emerald-300 active:scale-95 transition"
             >
               TAP TEMPO
             </button>
           </div>
 
-          {/* Divisione & Suono */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-zinc-800">
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold uppercase text-zinc-400">
-                Battiti per misura
+          {/* Battiti & Suono */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-zinc-800/80">
+            <div>
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-400 mb-1.5">
+                Battiti per Misura
               </label>
-              <div className="grid grid-cols-5 gap-1.5">
+              <div className="grid grid-cols-5 gap-1">
                 {[2, 3, 4, 5, 6].map((num) => (
                   <button
                     key={num}
                     onClick={() => setBeatsPerMeasure(num)}
-                    className={`rounded-xl py-2 font-mono text-xs font-black transition ${
+                    className={`rounded-lg py-1.5 font-mono text-xs font-black transition ${
                       beatsPerMeasure === num
                         ? "bg-emerald-400 text-zinc-950"
-                        : "bg-zinc-800 text-zinc-300 hover:bg-zinc-700"
+                        : "bg-zinc-800 text-zinc-400 hover:text-white"
                     }`}
                   >
                     {num}/4
@@ -373,22 +398,28 @@ export default function StageTools() {
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold uppercase text-zinc-400">
+            <div>
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-400 mb-1.5">
                 Suono Click
               </label>
-              <div className="grid grid-cols-3 gap-1.5">
-                {(["woodblock", "beep", "hihat"] as ClickSoundType[]).map((st) => (
+              <div className="grid grid-cols-3 gap-1">
+                {(
+                  [
+                    { id: "woodblock", label: "Legno" },
+                    { id: "beep", label: "Beep" },
+                    { id: "hihat", label: "Hi-Hat" },
+                  ] as { id: ClickSoundType; label: string }[]
+                ).map((snd) => (
                   <button
-                    key={st}
-                    onClick={() => setSoundType(st)}
-                    className={`rounded-xl py-2 text-xs font-bold capitalize transition ${
-                      soundType === st
+                    key={snd.id}
+                    onClick={() => setSoundType(snd.id)}
+                    className={`rounded-lg py-1.5 text-xs font-bold transition ${
+                      soundType === snd.id
                         ? "bg-emerald-400 text-zinc-950"
-                        : "bg-zinc-800 text-zinc-300 hover:bg-zinc-700"
+                        : "bg-zinc-800 text-zinc-400 hover:text-white"
                     }`}
                   >
-                    {st}
+                    {snd.label}
                   </button>
                 ))}
               </div>
@@ -396,85 +427,81 @@ export default function StageTools() {
           </div>
         </div>
       ) : (
-        <div className="rounded-3xl border border-zinc-800 bg-zinc-900/60 p-6 md:p-8 space-y-6 max-w-2xl mx-auto text-center">
-          {/* Display Nota Accordatore */}
-          <div
-            className={`mx-auto flex h-44 w-44 flex-col items-center justify-center rounded-full border-4 transition-all ${
-              isInTune
-                ? "border-emerald-400 bg-emerald-400/15 shadow-2xl shadow-emerald-400/20"
-                : isTuning
-                ? "border-zinc-700 bg-zinc-950"
-                : "border-zinc-800 bg-zinc-950/60"
-            }`}
-          >
-            <div className="flex items-baseline">
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-4 text-center">
+          {tunerError && (
+            <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-2.5 text-xs text-red-300">
+              {tunerError}
+            </div>
+          )}
+
+          <div className="py-1">
+            <div className="inline-flex items-baseline justify-center">
               <span
-                className={`font-mono text-6xl font-black ${
-                  isInTune ? "text-emerald-400" : "text-white"
+                className={`font-mono text-6xl font-black tracking-tight ${
+                  !isTunerActive || detectedNote === "--"
+                    ? "text-zinc-600"
+                    : Math.abs(centsOff) <= 5
+                    ? "text-emerald-400"
+                    : "text-white"
                 }`}
               >
                 {detectedNote}
               </span>
-              {detectedOctave && (
-                <span className="font-mono text-2xl font-bold text-zinc-400 ml-1">
+              {detectedOctave !== null && (
+                <span className="ml-1 font-mono text-xl font-bold text-zinc-400">
                   {detectedOctave}
                 </span>
               )}
             </div>
-            <span className="font-mono text-xs text-zinc-400 mt-1">
-              {detectedFreq > 0 ? `${detectedFreq} Hz` : "In ascolto..."}
-            </span>
+            <div className="mt-0.5 font-mono text-xs text-zinc-400">
+              {detectedFreq > 0 ? `${detectedFreq.toFixed(1)} Hz` : "440 Hz (A4)"}
+            </div>
           </div>
 
-          {/* Barra Centesimi */}
-          <div className="max-w-md mx-auto space-y-2">
-            <div className="flex justify-between text-[11px] font-mono text-zinc-400">
-              <span>-50 cent (Calante)</span>
-              <span className={isInTune ? "text-emerald-400 font-bold" : ""}>
-                {isTuning && detectedNote !== "--"
-                  ? isInTune
-                    ? "ACCORDATO"
-                    : `${detectedCents > 0 ? "+" : ""}${detectedCents} cent`
-                  : "440 Hz"}
-              </span>
-              <span>+50 cent (Crescente)</span>
-            </div>
-            <div className="relative h-3 rounded-full bg-zinc-950 border border-zinc-800 overflow-hidden">
-              <div className="absolute inset-y-0 left-1/2 w-0.5 bg-emerald-400/60 -translate-x-1/2" />
-              {isTuning && detectedNote !== "--" && (
+          <div className="max-w-sm mx-auto space-y-1.5">
+            <div className="relative h-3.5 rounded-full bg-zinc-950 border border-zinc-800 overflow-hidden">
+              <div className="absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 bg-emerald-400 z-10" />
+              {isTunerActive && detectedNote !== "--" && (
                 <div
                   style={{
-                    left: `${Math.min(96, Math.max(4, 50 + detectedCents))}%`,
+                    left: `${Math.min(95, Math.max(5, 50 + centsOff))}%`,
                   }}
-                  className={`absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full transition-all duration-75 ${
-                    isInTune ? "bg-emerald-400 scale-125" : "bg-amber-300"
+                  className={`absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full transition-all duration-75 ${
+                    Math.abs(centsOff) <= 5
+                      ? "bg-emerald-400 scale-125"
+                      : "bg-sky-400"
                   }`}
                 />
               )}
             </div>
+            <div className="flex justify-between text-[10px] font-mono text-zinc-500 px-1">
+              <span>-50 (Calante)</span>
+              <span className="text-emerald-400 font-bold">
+                {isTunerActive && detectedNote !== "--"
+                  ? Math.abs(centsOff) <= 5
+                    ? "ACCORDATO"
+                    : `${centsOff > 0 ? "+" : ""}${centsOff} cents`
+                  : "IN ASCOLTO"}
+              </span>
+              <span>+50 (Crescente)</span>
+            </div>
           </div>
 
-          {tunerError && (
-            <p className="rounded-xl bg-red-500/10 border border-red-500/30 p-3 text-xs text-red-300">
-              {tunerError}
-            </p>
-          )}
-
           <button
-            onClick={() => (isTuning ? stopTuner() : startTuner())}
-            className={`inline-flex items-center justify-center gap-2 rounded-2xl px-8 py-4 text-sm font-black transition shadow-lg ${
-              isTuning
+            onClick={isTunerActive ? stopTuner : startTuner}
+            className={`mx-auto flex items-center justify-center gap-2 rounded-xl px-6 py-3 text-xs sm:text-sm font-black shadow transition ${
+              isTunerActive
                 ? "bg-red-500 hover:bg-red-400 text-white"
-                : "bg-emerald-400 hover:bg-emerald-300 text-zinc-950 shadow-emerald-400/20"
+                : "bg-emerald-400 hover:bg-emerald-300 text-zinc-950"
             }`}
           >
-            {isTuning ? (
+            {isTunerActive ? (
               <>
-                <MicOff className="h-5 w-5" /> SPEGNI ACCORDATORE
+                <MicOff className="h-4 w-4" /> Ferma Accordatore
               </>
             ) : (
               <>
-                <Mic className="h-5 w-5" /> ATTIVA MICROFONO
+                <Mic className="h-4 w-4" /> Attiva Microfono
               </>
             )}
           </button>
