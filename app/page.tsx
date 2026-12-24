@@ -47,7 +47,7 @@ const TRANSLATIONS = {
     cardUtilitySub: "Click preciso, Tap e accordatore",
     cardStageTitle: "Stage Plot & Input List",
     cardStageSub: "Pianta palco, canali e PDF fonico",
-    cardSplitTitle: "Pro GigSplit",
+    cardSplitTitle: "GigSplit",
     cardSplitSub: "Divisione cachet, spese e cassa",
     cardGearTitle: "Gear Vault",
     cardGearSub: "Inventario, seriali e report furto",
@@ -77,7 +77,7 @@ const TRANSLATIONS = {
     cardUtilitySub: "Precision click, Tap & tuner",
     cardStageTitle: "Stage Plot & Input List",
     cardStageSub: "Stage layout, channels & sound PDF",
-    cardSplitTitle: "Pro GigSplit",
+    cardSplitTitle: "GigSplit",
     cardSplitSub: "Fee split, expenses & band fund",
     cardGearTitle: "Gear Vault",
     cardGearSub: "Inventory, serials & theft report",
@@ -117,7 +117,7 @@ export default function LiveCueApp() {
 
   const handleSelectTab = (tab: TabType) => {
     setActiveTab(tab);
-    saveStoreData("activeTab", tab);
+    
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
