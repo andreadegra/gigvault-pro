@@ -3,6 +3,7 @@
 import React, { useState, useRef } from "react";
 import {
   ListMusic,
+  FileText,
   SlidersHorizontal,
   Calculator,
   ShieldCheck,
@@ -12,15 +13,18 @@ import {
 } from "lucide-react";
 import StageTools from "@/components/StageTools";
 import SetlistManager from "@/components/SetlistManager";
+import LyricsManager from "@/components/LyricsManager";
 import GigSplitCalculator from "@/components/GigSplitCalculator";
 import StagePlotBuilder from "@/components/StagePlotBuilder";
 import GearVault from "@/components/GearVault";
 import { exportFullBackup, importFullBackup } from "@/lib/storage";
 
-type TabId = "setlist" | "stageplot" | "gigsplit" | "vault" | "tools";
+type TabId = "setlist" | "lyrics" | "stageplot" | "gigsplit" | "vault" | "tools";
 
 export default function GigVaultApp() {
   const [activeTab, setActiveTab] = useState<TabId>("setlist");
+  const [selectedSongId, setSelectedSongId] = useState<string | null>(null);
+  const [activeSetlistId, setActiveSetlistId] = useState<string>("default-1");
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -35,8 +39,15 @@ export default function GigVaultApp() {
     }
   };
 
+  const handleOpenLyrics = (songId: string, setlistId: string) => {
+    setSelectedSongId(songId);
+    setActiveSetlistId(setlistId);
+    setActiveTab("lyrics");
+  };
+
   const navItems: { id: TabId; label: string; shortLabel: string; icon: React.ElementType }[] = [
-    { id: "setlist", label: "Setlist & Live", shortLabel: "Setlist", icon: ListMusic },
+    { id: "setlist", label: "Setlist", shortLabel: "Setlist", icon: ListMusic },
+    { id: "lyrics", label: "Testi & Accordi", shortLabel: "Testi", icon: FileText },
     { id: "tools", label: "Click & Tuner", shortLabel: "Tools", icon: Gauge },
     { id: "stageplot", label: "Stage Plot", shortLabel: "Palco", icon: SlidersHorizontal },
     { id: "gigsplit", label: "Pro GigSplit", shortLabel: "Cachet", icon: Calculator },
@@ -107,6 +118,7 @@ export default function GigVaultApp() {
           </div>
         </div>
       </aside>
+
       <header className="no-print sticky top-0 z-30 flex items-center justify-between border-b border-zinc-800 bg-zinc-950/90 px-4 py-3 backdrop-blur md:hidden">
         <div className="flex items-center gap-2">
           <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
@@ -134,7 +146,20 @@ export default function GigVaultApp() {
 
       <main className="flex-1 pb-24 md:pb-8 md:pl-64 print:pl-0 print:pb-0">
         <div className="mx-auto max-w-6xl p-4 md:p-8">
-          {activeTab === "setlist" && <SetlistManager />}
+          {activeTab === "setlist" && (
+            <SetlistManager
+              activeSetlistId={activeSetlistId}
+              onChangeSetlistId={setActiveSetlistId}
+              onOpenSongLyrics={handleOpenLyrics}
+            />
+          )}
+          {activeTab === "lyrics" && (
+            <LyricsManager
+              initialSetlistId={activeSetlistId}
+              initialSongId={selectedSongId}
+              onBackToSetlist={() => setActiveTab("setlist")}
+            />
+          )}
           {activeTab === "tools" && <StageTools />}
           {activeTab === "stageplot" && <StagePlotBuilder />}
           {activeTab === "gigsplit" && <GigSplitCalculator />}
@@ -143,7 +168,7 @@ export default function GigVaultApp() {
       </main>
 
       <nav className="no-print fixed bottom-0 inset-x-0 z-30 border-t border-zinc-800 bg-zinc-950/95 backdrop-blur md:hidden">
-        <div className="grid grid-cols-5">
+        <div className="grid grid-cols-6">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
@@ -151,8 +176,8 @@ export default function GigVaultApp() {
               <button
                 key={item.id}
                 onClick={() => setActiveTab(item.id)}
-                className={`flex flex-col items-center justify-center py-2.5 text-[11px] font-medium transition-colors ${
-                  isActive ? "text-amber-500" : "text-zinc-400 hover:text-zinc-200"
+                className={`flex flex-col items-center justify-center py-2.5 text-[10px] font-medium transition-colors ${
+                  isActive ? "text-amber-500 font-bold" : "text-zinc-400 hover:text-zinc-200"
                 }`}
               >
                 <Icon className={`h-5 w-5 mb-1 ${isActive ? "stroke-[2.5]" : ""}`} />
