@@ -20,6 +20,7 @@ import StagePlotBuilder from "@/components/StagePlotBuilder";
 import GigSplitCalculator from "@/components/GigSplitCalculator";
 import GearVault from "@/components/GearVault";
 import StageTools from "@/components/StageTools";
+import { LiveCueIcon, SplashScreen } from "@/components/BrandLogo";
 import { loadStoreData, saveStoreData } from "@/lib/storage";
 
 type TabType = "home" | "setlist" | "utility" | "stageplot" | "split" | "gear";
@@ -40,8 +41,6 @@ const TRANSLATIONS = {
     heroTitleHighlight: "pronto sul palco.",
     heroDesc:
       "Scalette con click e testi a scorrimento, scheda tecnica per il fonico, accordatore, divisione cachet e inventario strumenti.",
-    ctaSetlist: "Scaletta Live",
-    ctaStage: "Mappa Palco",
     cardSetlistTitle: "Setlist & Testi Live",
     cardSetlistSub: "Scalette, click BPM e auto-scroll",
     cardUtilityTitle: "Metronomo & Tuner",
@@ -72,8 +71,6 @@ const TRANSLATIONS = {
     heroTitleHighlight: "stage-ready.",
     heroDesc:
       "Setlists with built-in click and auto-scroll lyrics, sound engineer stage plots, tuner, gig payout splitter, and gear inventory.",
-    ctaSetlist: "Live Setlist",
-    ctaStage: "Stage Plot",
     cardSetlistTitle: "Setlists & Live Lyrics",
     cardSetlistSub: "Setlists, BPM click & auto-scroll",
     cardUtilityTitle: "Metronome & Tuner",
@@ -92,10 +89,11 @@ const TRANSLATIONS = {
   },
 };
 
-export default function GigVaultApp() {
+export default function LiveCueApp() {
   const [activeTab, setActiveTab] = useState<TabType>("home");
   const [activeSetlistId, setActiveSetlistId] = useState<string>("default-1");
   const [lang, setLang] = useState<LangType>("it");
+  const [showSplash, setShowSplash] = useState<boolean>(true);
 
   useEffect(() => {
     loadStoreData<TabType>("activeTab", "home").then((savedTab) => {
@@ -104,6 +102,11 @@ export default function GigVaultApp() {
     loadStoreData<LangType>("lang", "it").then((savedLang) => {
       if (savedLang === "it" || savedLang === "en") setLang(savedLang);
     });
+
+    const timer = setTimeout(() => {
+      setShowSplash(false);
+    }, 1250);
+    return () => clearTimeout(timer);
   }, []);
 
   const t = TRANSLATIONS[lang];
@@ -123,7 +126,7 @@ export default function GigVaultApp() {
   const exportFullBackup = async () => {
     const keys = ["setlists", "stageplot", "gigsplit", "gear", "activeTab"];
     const payload: Record<string, unknown> = {
-      app: "GigVault PRO",
+      app: "LiveCue PRO",
       exportedAt: new Date().toISOString(),
       data: {},
     };
@@ -136,7 +139,7 @@ export default function GigVaultApp() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `GigVault-Backup-${new Date().toISOString().slice(0, 10)}.json`;
+    link.download = `LiveCue-Backup-${new Date().toISOString().slice(0, 10)}.json`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -229,21 +232,20 @@ export default function GigVaultApp() {
       icon: <Package className="h-4 w-4 text-emerald-400" />,
     },
   ];
-
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col">
+      {showSplash && <SplashScreen lang={lang} />}
+
       {/* Header superiore compatto */}
       <header className="no-print sticky top-0 z-30 border-b border-zinc-800/80 bg-zinc-950/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-2.5 sm:px-4 py-2.5 gap-1.5">
           <button
             onClick={() => handleSelectTab("home")}
-            className="flex items-center gap-1.5 sm:gap-2 text-left shrink-0"
+            className="flex items-center gap-2 text-left shrink-0"
           >
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-400 text-zinc-950 font-black shadow">
-              <Music className="h-4 w-4" />
-            </div>
+            <LiveCueIcon className="h-8 w-8 rounded-xl shadow" />
             <span className="text-sm sm:text-base font-black tracking-tight text-white">
-              GigVault <span className="text-emerald-400">PRO</span>
+              LiveCue <span className="text-emerald-400">PRO</span>
             </span>
           </button>
 
@@ -282,7 +284,7 @@ export default function GigVaultApp() {
               className="flex items-center gap-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 px-2 py-1.5 text-[11px] font-bold text-emerald-300"
             >
               <Download className="h-3.5 w-3.5" />
-              <span className="hidden xs:inline sm:inline">{t.btnExport}</span>
+              <span className="hidden sm:inline">{t.btnExport}</span>
             </button>
 
             <label
@@ -290,7 +292,7 @@ export default function GigVaultApp() {
               className="flex items-center gap-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 px-2 py-1.5 text-[11px] font-bold text-zinc-200 cursor-pointer"
             >
               <Upload className="h-3.5 w-3.5" />
-              <span className="hidden xs:inline sm:inline">{t.btnImport}</span>
+              <span className="hidden sm:inline">{t.btnImport}</span>
               <input
                 type="file"
                 accept=".json"
@@ -314,8 +316,8 @@ export default function GigVaultApp() {
       <main className="mx-auto w-full max-w-6xl flex-1 px-3 py-3 md:px-6 md:py-6">
         {activeTab === "home" && (
           <div className="space-y-3 pb-20">
-            {/* Hero Compatto per Mobile */}
-            <div className="rounded-2xl border border-emerald-400/25 bg-gradient-to-br from-emerald-950/35 via-zinc-900 to-zinc-950 p-4 md:p-6 space-y-2.5">
+            {/* Hero Pulita (senza pulsanti doppi) */}
+            <div className="rounded-2xl border border-emerald-400/25 bg-gradient-to-br from-emerald-950/35 via-zinc-900 to-zinc-950 p-4 md:p-6 space-y-2">
               <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/10 border border-emerald-400/30 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-emerald-300">
                 <Sparkles className="h-3 w-3" /> {t.badgeOffline}
               </div>
@@ -328,22 +330,6 @@ export default function GigVaultApp() {
               <p className="text-xs text-zinc-400 leading-relaxed max-w-2xl">
                 {t.heroDesc}
               </p>
-
-              <div className="grid grid-cols-2 gap-2 pt-1 max-w-md">
-                <button
-                  onClick={() => handleSelectTab("setlist")}
-                  className="flex items-center justify-center gap-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 px-3 py-2.5 text-xs font-black text-zinc-950 shadow transition"
-                >
-                  <span>{t.ctaSetlist}</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  onClick={() => handleSelectTab("stageplot")}
-                  className="flex items-center justify-center gap-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 px-3 py-2.5 text-xs font-bold text-white transition"
-                >
-                  <span>{t.ctaStage}</span>
-                </button>
-              </div>
             </div>
 
             {/* Griglia Rapida Moduli */}
@@ -378,12 +364,13 @@ export default function GigVaultApp() {
           <SetlistManager
             activeSetlistId={activeSetlistId}
             onChangeSetlistId={setActiveSetlistId}
+            lang={lang}
           />
         )}
-        {activeTab === "utility" && <StageTools />}
-        {activeTab === "stageplot" && <StagePlotBuilder />}
-        {activeTab === "split" && <GigSplitCalculator />}
-        {activeTab === "gear" && <GearVault />}
+        {activeTab === "utility" && <StageTools lang={lang} />}
+        {activeTab === "stageplot" && <StagePlotBuilder lang={lang} />}
+        {activeTab === "split" && <GigSplitCalculator lang={lang} />}
+        {activeTab === "gear" && <GearVault lang={lang} />}
       </main>
 
       {/* Barra Navigazione Mobile Inferiore */}
