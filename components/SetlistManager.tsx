@@ -165,6 +165,10 @@ export default function SetlistManager({
 }: Props) {
   const t = TEXTS[lang];
   const [setlists, setSetlists] = useState<Setlist[]>(DEFAULT_SETLISTS);
+    const activeSetlist =
+    setlists.find((s) => s.id === activeSetlistId) ||
+    setlists[0] || { id: "default-1", name: "Setlist 1", songs: [] };
+
   const [isLoaded, setIsLoaded] = useState(false);
 
   // Vista attiva: "list" (scaletta pulita), "editor" (inserimento/modifica), "live" (testo + scroll + click)
@@ -228,8 +232,7 @@ export default function SetlistManager({
     if (isLoaded) saveStoreData("setlists", setlists);
   }, [setlists, isLoaded]);
 
-  const activeSetlist =
-    setlists.find((s) => s.id === activeSetlistId) || setlists[0];
+ 
   const songs = activeSetlist?.songs || [];
   const activeSongIndex = songs.findIndex((s) => s.id === selectedSongId);
   const activeSong =
