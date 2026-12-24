@@ -611,14 +611,18 @@ export default function SetlistManager({
             <span className="text-xs text-zinc-500">s</span>
           </div>
 
-                   <a
-            href={
-              formTitle.trim()
-                ? `https://google.com{new URLSearchParams({
-                    q: `${formTitle.trim()} ${formArtist.trim()} testo accordi chords`,
-                  }).toString()}`
-                : "#"
-            }
+                            <a
+            href={(() => {
+              if (!formTitle.trim()) return "#";
+              const u = new URL("https://google.com");
+              u.searchParams.set(
+                "q",
+                [formTitle.trim(), formArtist.trim(), "testo accordi chords"]
+                  .filter(Boolean)
+                  .join(" ")
+              );
+              return u.toString();
+            })()}
             target="_blank"
             rel="noopener noreferrer"
             onClick={(e) => {
@@ -632,6 +636,7 @@ export default function SetlistManager({
             <Search className="h-3.5 w-3.5" />
             <span>{t.btnSearchOnline}</span>
           </a>
+
 
 
           <button
