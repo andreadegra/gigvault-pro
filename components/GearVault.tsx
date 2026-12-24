@@ -11,13 +11,21 @@ import {
   Euro,
   CheckCircle2,
   AlertCircle,
+  FileWarning,
+  CheckSquare,
+  Square,
 } from "lucide-react";
 import { loadStoreData, saveStoreData } from "@/lib/storage";
 
 export interface GearItem {
   id: string;
   name: string;
-  category: "Strumenti" | "Amplificatori" | "Effetti" | "Microfoni & IEM" | "Accessori & Cavi";
+  category:
+    | "Strumenti"
+    | "Amplificatori"
+    | "Effetti"
+    | "Microfoni & IEM"
+    | "Accessori & Cavi";
   serialNumber: string;
   estimatedValue: number;
   notes: string;
@@ -39,6 +47,7 @@ export default function GearVault() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("Tutte");
   const [showAddForm, setShowAddForm] = useState(false);
+  const [selectedForTheft, setSelectedForTheft] = useState<string[]>([]);
 
   // Campi nuovo articolo
   const [name, setName] = useState("");
@@ -88,8 +97,69 @@ export default function GearVault() {
     );
   };
 
+  const toggleTheftSelection = (id: string) => {
+    setSelectedForTheft((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
   const removeItem = (id: string) => {
     setItems((prev) => prev.filter((item) => item.id !== id));
+    setSelectedForTheft((prev) => prev.filter((itemId) => itemId !== id));
+  };
+
+  const exportTheftReport = () => {
+    if (items.length === 0) return;
+
+    const targetItems =
+      selectedForTheft.length > 0
+        ? items.filter((i) => selectedForTheft.includes(i.id))
+        : items;
+
+    const totalStolenValue = targetItems.reduce(
+      (sum, item) => sum + (Number(item.estimatedValue) || 0),
+      0
+    );
+
+    const today = new Date().toLocaleDateString("it-IT");
+    const lines = [
+      `====================================================`,
+      `ELENCO STRUMENTAZIONE MUSICALE (USO DENUNCIA / ASSICURAZIONE)`,
+      `Data generazione documento: ${today}`,
+      `Articoli inclusi: ${targetItems.length}`,
+      `Valore complessivo stimato: € ${totalStolenValue.toLocaleString("it-IT", {
+        minimumFractionDigits: 2,
+      })}`,
+      `====================================================`,
+      ``,
+      ...targetItems.map((item, idx) => {
+        return [
+          `${idx + 1}. ${item.name.toUpperCase()} [${item.category}]`,
+          `   • Numero di Serie (S/N): ${item.serialNumber || "Non presente"}`,
+          `   • Valore Stimato: € ${(Number(item.estimatedValue) || 0).toFixed(2)}`,
+          item.notes ? `   • Segni particolari / Note: ${item.notes}` : null,
+          ``,
+        ]
+          .filter(Boolean)
+          .join("\n");
+      }),
+      `====================================================`,
+      `Documento generato tramite GigVault PRO`,
+    ];
+
+    const blob = new Blob([lines.join("\n")], {
+      type: "text/plain;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `Report-Strumentazione-Furto-${new Date()
+      .toISOString()
+      .slice(0, 10)}.txt`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   const filteredItems = items.filter((item) => {
@@ -108,76 +178,61 @@ export default function GearVault() {
     0
   );
   const packedCount = items.filter((i) => i.packed).length;
+
   return (
-    <div className="space-y-5 pb-24">
-      {/* Intestazione */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
+    <div className="space-y-3.5 pb-24">
+      {/* Intestazione con Tasti Azione */}
+      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-3.5 space-y-3">
         <div>
-          <h2 className="text-xl font-black tracking-tight text-white flex items-center gap-2">
+          <h2 className="text-lg sm:text-xl font-black tracking-tight text-white flex items-center gap-2">
             <Package className="h-5 w-5 text-emerald-400" />
             <span>
               Gear <span className="text-emerald-400">Vault</span>
             </span>
           </h2>
           <p className="text-xs text-zinc-400">
-            Inventario strumentazione, numeri di serie e checklist carico furgone
+            Inventario strumentazione, numeri di serie e report denuncia furto
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setShowAddForm(!showAddForm)}
-          className="flex items-center gap-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 px-4 py-2 text-xs font-black text-zinc-950 shadow transition"
-        >
-          <Plus className="h-4 w-4" />
-          <span>{showAddForm ? "Chiudi Modulo" : "Aggiungi Strumento"}</span>
-        </button>
-      </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowAddForm(!showAddForm)}
+            className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 px-4 py-2.5 text-xs font-black text-zinc-950 shadow transition"
+          >
+            <Plus className="h-4 w-4" />
+            <span>{showAddForm ? "Chiudi Modulo" : "Aggiungi Strumento"}</span>
+          </button>
 
-      {/* Statistiche Rapide */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4">
-          <div className="flex items-center gap-2 text-xs font-semibold text-zinc-400">
-            <Package className="h-4 w-4 text-emerald-400" />
-            <span>Articoli Registrati</span>
-          </div>
-          <p className="mt-1 font-mono text-2xl font-black text-white">
-            {items.length}
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4">
-          <div className="flex items-center gap-2 text-xs font-semibold text-zinc-400">
-            <CheckCircle2 className="h-4 w-4 text-sky-400" />
-            <span>Pronti / Caricati</span>
-          </div>
-          <p className="mt-1 font-mono text-2xl font-black text-white">
-            {packedCount} / {items.length}
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-emerald-400/30 bg-emerald-400/10 p-4">
-          <div className="flex items-center gap-2 text-xs font-bold text-emerald-300">
-            <ShieldCheck className="h-4 w-4" />
-            <span>Valore Assicurativo Totale</span>
-          </div>
-          <p className="mt-1 font-mono text-2xl font-black text-emerald-400">
-            € {totalValue.toLocaleString("it-IT")}
-          </p>
+          {items.length > 0 && (
+            <button
+              type="button"
+              onClick={exportTheftReport}
+              className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 rounded-xl bg-amber-200 hover:bg-amber-100 px-3.5 py-2.5 text-xs font-extrabold text-zinc-950 border border-amber-300/80 shadow transition"
+            >
+              <FileWarning className="h-4 w-4" />
+              <span>
+                {selectedForTheft.length > 0
+                  ? `Esporta Furto (${selectedForTheft.length})`
+                  : "Report Furto / Assic."}
+              </span>
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Modulo Aggiunta Strumento */}
+      {/* MODULO AGGIUNTA STRUMENTO (Subito in cima!) */}
       {showAddForm && (
         <form
           onSubmit={handleAddItem}
-          className="space-y-4 rounded-2xl border border-emerald-400/30 bg-zinc-900/80 p-4 md:p-5"
+          className="space-y-3 rounded-2xl border border-emerald-400/40 bg-zinc-900/90 p-3.5 md:p-5 shadow-lg"
         >
-          <h3 className="text-sm font-black text-white">
-            Registra Nuovo Articolo nel Vault
+          <h3 className="text-sm font-black text-emerald-400">
+            + Registra Nuovo Articolo nel Vault
           </h3>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
             <div className="sm:col-span-2">
               <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
                 Nome Strumento / Modello *
@@ -185,10 +240,11 @@ export default function GearVault() {
               <input
                 type="text"
                 required
+                autoFocus
                 placeholder="Es. Fender Stratocaster American Pro II"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-white"
+                className="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-xs sm:text-sm text-white"
               />
             </div>
 
@@ -201,7 +257,7 @@ export default function GearVault() {
                 onChange={(e) =>
                   setCategory(e.target.value as GearItem["category"])
                 }
-                className="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-white"
+                className="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-xs sm:text-sm text-white"
               >
                 {CATEGORIES.map((cat) => (
                   <option key={cat} value={cat}>
@@ -221,12 +277,12 @@ export default function GearVault() {
                 placeholder="0"
                 value={estimatedValue}
                 onChange={(e) => setEstimatedValue(e.target.value)}
-                className="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 font-mono text-sm text-white"
+                className="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 font-mono text-xs sm:text-sm text-white"
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
               <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
                 Numero di Serie (S/N)
@@ -236,25 +292,25 @@ export default function GearVault() {
                 placeholder="Es. US22048912"
                 value={serialNumber}
                 onChange={(e) => setSerialNumber(e.target.value)}
-                className="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 font-mono text-sm text-white"
+                className="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 font-mono text-xs sm:text-sm text-white"
               />
             </div>
 
             <div>
               <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
-                Note / Custodia / Manutenzione
+                Segni Particolari / Custodia / Note
               </label>
               <input
                 type="text"
-                placeholder="Es. Custodia rigida nera, corde 010-046"
+                placeholder="Es. Custodia rigida nera, graffio sul retro"
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                className="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-white"
+                className="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-xs sm:text-sm text-white"
               />
             </div>
           </div>
 
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-2 pt-1">
             <button
               type="button"
               onClick={() => setShowAddForm(false)}
@@ -271,6 +327,40 @@ export default function GearVault() {
           </div>
         </form>
       )}
+
+      {/* Statistiche Rapide Compatte */}
+      <div className="grid grid-cols-3 gap-2">
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-3">
+          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-400">
+            <Package className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+            <span className="truncate">Articoli</span>
+          </div>
+          <p className="mt-1 font-mono text-lg sm:text-2xl font-black text-white">
+            {items.length}
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-3">
+          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-400">
+            <CheckCircle2 className="h-3.5 w-3.5 text-sky-400 shrink-0" />
+            <span className="truncate">Caricati</span>
+          </div>
+          <p className="mt-1 font-mono text-lg sm:text-2xl font-black text-white">
+            {packedCount}/{items.length}
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-emerald-400/30 bg-emerald-400/10 p-3">
+          <div className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-300">
+            <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">Valore Tot.</span>
+          </div>
+          <p className="mt-1 font-mono text-base sm:text-2xl font-black text-emerald-400 truncate">
+            € {totalValue.toLocaleString("it-IT")}
+          </p>
+        </div>
+      </div>
+
       {/* Barra Ricerca & Filtri */}
       <div className="flex flex-col sm:flex-row gap-2">
         <div className="relative flex-1">
@@ -298,9 +388,20 @@ export default function GearVault() {
         </select>
       </div>
 
+      {/* Suggerimento Selezione Furto */}
+      {items.length > 0 && (
+        <p className="text-[11px] text-zinc-400 px-1">
+          Spunta uno o più articoli per esportare un{" "}
+          <span className="text-amber-200 font-semibold">
+            Report Furto / Assicurazione
+          </span>{" "}
+          mirato (oppure esporta subito l&apos;intero inventario).
+        </p>
+      )}
+
       {/* Elenco Articoli */}
       {filteredItems.length === 0 ? (
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/40 py-12 text-center space-y-2 px-4">
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/40 py-10 text-center space-y-2 px-4">
           <AlertCircle className="h-6 w-6 text-zinc-500 mx-auto" />
           <p className="text-sm font-semibold text-zinc-300">
             {items.length === 0
@@ -309,73 +410,93 @@ export default function GearVault() {
           </p>
           <p className="text-xs text-zinc-500">
             {items.length === 0
-              ? "Registra strumenti, pedaliere, spie IEM e numeri di serie per averli sempre con te."
+              ? "Premi 'Aggiungi Strumento' in alto per registrare strumenti, pedaliere e numeri di serie."
               : "Prova a cambiare categoria o parola chiave."}
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {filteredItems.map((item) => (
-            <div
-              key={item.id}
-              className={`rounded-2xl border p-4 transition flex flex-col justify-between space-y-3 ${
-                item.packed
-                  ? "border-emerald-400/40 bg-emerald-950/15"
-                  : "border-zinc-800 bg-zinc-900/60"
-              }`}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="space-y-1">
-                  <span className="inline-block rounded-md bg-zinc-800 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
-                    {item.category}
-                  </span>
-                  <h4 className="text-base font-black text-white">
-                    {item.name}
-                  </h4>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+          {filteredItems.map((item) => {
+            const isSelectedTheft = selectedForTheft.includes(item.id);
+            return (
+              <div
+                key={item.id}
+                className={`rounded-2xl border p-3.5 transition flex flex-col justify-between space-y-2.5 ${
+                  isSelectedTheft
+                    ? "border-amber-300/70 bg-amber-300/5"
+                    : item.packed
+                    ? "border-emerald-400/40 bg-emerald-950/15"
+                    : "border-zinc-800 bg-zinc-900/60"
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => toggleTheftSelection(item.id)}
+                      title="Seleziona per Report Furto"
+                      className="mt-0.5 text-zinc-400 hover:text-amber-200 shrink-0"
+                    >
+                      {isSelectedTheft ? (
+                        <CheckSquare className="h-4 w-4 text-amber-300" />
+                      ) : (
+                        <Square className="h-4 w-4" />
+                      )}
+                    </button>
+
+                    <div className="space-y-1 min-w-0">
+                      <span className="inline-block rounded-md bg-zinc-800 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                        {item.category}
+                      </span>
+                      <h4 className="text-sm sm:text-base font-black text-white truncate">
+                        {item.name}
+                      </h4>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => togglePacked(item.id)}
+                      className={`rounded-lg px-2.5 py-1 text-[11px] font-black transition ${
+                        item.packed
+                          ? "bg-emerald-400 text-zinc-950"
+                          : "bg-zinc-800 text-zinc-400 hover:text-white"
+                      }`}
+                    >
+                      {item.packed ? "Caricato ✓" : "Da caricare"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => removeItem(item.id)}
+                      className="p-1.5 text-zinc-500 hover:text-red-400"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
 
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => togglePacked(item.id)}
-                    className={`rounded-lg px-2.5 py-1 text-[11px] font-black transition ${
-                      item.packed
-                        ? "bg-emerald-400 text-zinc-950"
-                        : "bg-zinc-800 text-zinc-400 hover:text-white"
-                    }`}
-                  >
-                    {item.packed ? "Caricato ✓" : "Da caricare"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => removeItem(item.id)}
-                    className="p-1.5 text-zinc-500 hover:text-red-400"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-400 pt-2 border-t border-zinc-800/80">
-                {item.serialNumber && (
-                  <span className="flex items-center gap-1 font-mono text-zinc-300">
-                    <Hash className="h-3.5 w-3.5 text-emerald-400" />
-                    S/N: {item.serialNumber}
+                <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-400 pt-2 border-t border-zinc-800/80">
+                  {item.serialNumber && (
+                    <span className="flex items-center gap-1 font-mono text-zinc-300">
+                      <Hash className="h-3.5 w-3.5 text-emerald-400" />
+                      S/N: {item.serialNumber}
+                    </span>
+                  )}
+                  <span className="flex items-center gap-1 font-mono font-bold text-emerald-300">
+                    <Euro className="h-3.5 w-3.5" />
+                    {item.estimatedValue.toLocaleString("it-IT")}
                   </span>
+                </div>
+
+                {item.notes && (
+                  <p className="text-xs text-zinc-400 bg-zinc-950/70 rounded-lg px-3 py-2 border border-zinc-800/60">
+                    {item.notes}
+                  </p>
                 )}
-                <span className="flex items-center gap-1 font-mono font-bold text-emerald-300">
-                  <Euro className="h-3.5 w-3.5" />
-                  {item.estimatedValue.toLocaleString("it-IT")}
-                </span>
               </div>
-
-              {item.notes && (
-                <p className="text-xs text-zinc-400 bg-zinc-950/70 rounded-lg px-3 py-2 border border-zinc-800/60">
-                  {item.notes}
-                </p>
-              )}
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>
