@@ -10,11 +10,12 @@ import {
   Download,
   Upload,
 } from "lucide-react";
+import StageTools from "@/components/StageTools";
 
 type TabId = "setlist" | "stageplot" | "gigsplit" | "vault" | "tools";
 
 export default function GigVaultApp() {
-  const [activeTab, setActiveTab] = useState<TabId>("setlist");
+  const [activeTab, setActiveTab] = useState<TabId>("tools");
 
   const navItems: { id: TabId; label: string; shortLabel: string; icon: React.ElementType }[] = [
     { id: "setlist", label: "Setlist & Live", shortLabel: "Setlist", icon: ListMusic },
@@ -82,7 +83,6 @@ export default function GigVaultApp() {
           </div>
         </div>
       </aside>
-
       {/* HEADER MOBILE */}
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-zinc-800 bg-zinc-950/90 px-4 py-3 backdrop-blur md:hidden">
         <div className="flex items-center gap-2">
@@ -102,15 +102,10 @@ export default function GigVaultApp() {
           {activeTab === "setlist" && (
             <PlaceholderCard
               title="1. Setlist & Schede Brano Live"
-              desc="Qui gestiremo scalette, testi con note evidenziate sopra le strofe, BPM, tonalità, cambio chitarra e click integrato per il batterista."
+              desc="Prossimo step: scalette, testi con note evidenziate sopra le strofe, BPM, tonalità, cambio chitarra e click integrato per il batterista."
             />
           )}
-          {activeTab === "tools" && (
-            <PlaceholderCard
-              title="2. Metronomo Pro & Accordatore Cromatico"
-              desc="Motore Web Audio API ad altissima precisione con 4 suoni selezionabili (Woodblock, Beep, Cowbell, Hi-Hat) e accordatore tramite microfono."
-            />
-          )}
+          {activeTab === "tools" && <StageTools />}
           {activeTab === "stageplot" && (
             <PlaceholderCard
               title="3. Stage Plot & Input List Adattivo"
@@ -163,7 +158,7 @@ function PlaceholderCard({ title, desc }: { title: string; desc: string }) {
       <h2 className="text-xl md:text-2xl font-bold text-white mb-2">{title}</h2>
       <p className="text-zinc-400 text-sm md:text-base leading-relaxed">{desc}</p>
       <div className="mt-6 inline-flex items-center gap-2 rounded-lg bg-amber-500/10 border border-amber-500/20 px-3 py-1.5 text-xs font-medium text-amber-400">
-        Scheletro pronto — In attesa del modulo
+        In costruzione — Prossimo rilascio
       </div>
     </div>
   );
