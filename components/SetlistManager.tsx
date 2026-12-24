@@ -38,7 +38,14 @@ export interface Setlist {
   songs: SongItem[];
 }
 
-const DEFAULT_SETLISTS: Setlist[] = [];
+const DEFAULT_SETLISTS: Setlist[] = [
+  {
+    id: "default-1",
+    name: "Setlist 1",
+    songs: [],
+  },
+];
+
 
 
 const QUICK_SECTIONS = [
