@@ -446,38 +446,38 @@ export default function StagePlotBuilder() {
   };
 
   return (
-    <div className="space-y-4">
-      {/* BARRA CONTROLLI SETUP & STAMPA PDF */}
-      <div className="no-print flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-3.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            value={activeSetup.id}
-            onChange={(e) => setActiveId(e.target.value)}
-            className="rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs sm:text-sm font-bold text-white"
-          >
-            {setups.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
+    <div className="space-y-4 pb-20">
+      {/* BARRA CONTROLLI SETUP */}
+      <div className="no-print flex items-center gap-2 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-3">
+        <select
+          value={activeSetup.id}
+          onChange={(e) => setActiveId(e.target.value)}
+          className="min-w-0 flex-1 rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs sm:text-sm font-bold text-white"
+        >
+          {setups.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+            </option>
+          ))}
+        </select>
 
+        <button
+          onClick={handleCloneSetup}
+          className="shrink-0 flex items-center gap-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 px-3 py-2 text-xs font-semibold text-amber-400 border border-zinc-700"
+        >
+          <Copy className="h-3.5 w-3.5" /> Clona
+        </button>
+
+        {setups.length > 1 && (
           <button
-            onClick={handleCloneSetup}
-            className="flex items-center gap-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 px-3 py-2 text-xs font-semibold text-amber-400 border border-zinc-700"
+            onClick={handleDeleteSetup}
+            className="shrink-0 p-2 rounded-xl bg-zinc-800 hover:bg-red-500/20 text-zinc-400 hover:text-red-400 border border-zinc-700"
           >
-            <Copy className="h-3.5 w-3.5" /> Clona palco
+            <Trash2 className="h-4 w-4" />
           </button>
+        )}
+      </div>
 
-          {setups.length > 1 && (
-            <button
-              onClick={handleDeleteSetup}
-              className="p-2 rounded-xl bg-zinc-800 hover:bg-red-500/20 text-zinc-400 hover:text-red-400 border border-zinc-700"
-            >
-              <Trash2 className="h-4 w-4" />
-            </button>
-          )}
-        </div>
 
         <button
           onClick={() => window.print()}
@@ -1138,6 +1138,32 @@ export default function StagePlotBuilder() {
             })}
           </div>
         )}
+                          <input
+                    type="text"
+                    placeholder="Note linea (es. Click, Riverbero voce...)"
+                    value={mon.notes || ""}
+                    onChange={(e) => updateMonitor(mon.id, { notes: e.target.value })}
+                    className="w-full rounded-lg bg-zinc-900/70 border border-zinc-800 px-2.5 py-1.5 text-[11px] text-zinc-300"
+                  />
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* PULSANTE FLOTTANTE PDF FONICO SEMPRE A PORTATA DI POLLICE */}
+      <button
+        onClick={() => window.print()}
+        className="no-print fixed bottom-20 right-4 md:bottom-6 md:right-6 z-40 flex items-center gap-2 rounded-full bg-amber-500 hover:bg-amber-400 active:scale-95 px-4 py-3 text-xs font-black text-zinc-950 shadow-xl shadow-black/60 border border-amber-300/60 transition"
+      >
+        <Printer className="h-4 w-4" />
+        <span>PDF FONICO</span>
+      </button>
+    </div>
+  );
+}
+
       </div>
     </div>
   );
