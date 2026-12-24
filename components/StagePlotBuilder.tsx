@@ -58,7 +58,7 @@ export interface StageSetup {
 const DEFAULT_SETUPS: StageSetup[] = [
   {
     id: "setup-master",
-    name: "Setup Palco Principal",
+    name: "Setup Palco Principale",
     techContact: "",
     stageNotes: "",
     nodes: [
@@ -556,79 +556,7 @@ export default function StagePlotBuilder() {
           </div>
         )}
       </div>
-      {/* SEZIONE LINEE AUX & BARRE VOLUME IN SPIA */}
-      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5 space-y-3">
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-bold text-white">
-            Linee Aux & Bilanciamento Spie ({activeSetup.monitors.length} Aux)
-          </h3>
-          <button
-            onClick={addMonitor}
-            className="no-print flex items-center gap-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 px-3 py-1.5 text-xs font-bold text-sky-400 border border-zinc-700"
-          >
-            <Plus className="h-3.5 w-3.5" /> Aggiungi AUX
-          </button>
-        </div>
-
-        <div className="space-y-3">
-          {activeSetup.monitors.map((mon) => {
-            const targetValue = mon.targetNodeLabel || "";
-            const existsOnStage = stageMonitorNodes.some(
-              (n) => n.label === targetValue
-            );
-            const namedChannels = activeSetup.channels.filter(
-              (c) => c.source.trim() !== ""
-            );
-            const selectedSource =
-              selectedSourceByAux[mon.id] || namedChannels[0]?.source || "";
-
-            return (
-              <div
-                key={mon.id}
-                className="rounded-xl bg-zinc-950 border border-zinc-800 p-3.5 space-y-3 text-xs"
-              >
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-lg bg-sky-500/15 border border-sky-500/40 px-3 py-1.5 font-mono font-black text-sky-400">
-                    {mon.auxName}
-                  </span>
-
-                  <span className="text-zinc-500 font-bold">→</span>
-
-                  <select
-                    value={targetValue}
-                    onChange={(e) =>
-                      updateMonitor(mon.id, { targetNodeLabel: e.target.value })
-                    }
-                    className="min-w-[200px] rounded-lg bg-zinc-900 border border-zinc-700 px-3 py-1.5 font-bold text-white"
-                  >
-                    <option value="">-- Seleziona Spia / IEM dalla mappa --</option>
-                    {!existsOnStage && targetValue && (
-                      <option value={targetValue}>{targetValue}</option>
-                    )}
-                    {stageMonitorNodes.map((n) => (
-                      <option key={n.id} value={n.label}>
-                        {n.label}
-                      </option>
-                    ))}
-                  </select>
-
-                  <input
-                    type="text"
-                    placeholder="Note extra (es. Click, Riverbero...)"
-                    value={mon.notes || ""}
-                    onChange={(e) => updateMonitor(mon.id, { notes: e.target.value })}
-                    className="flex-1 min-w-[180px] rounded-lg bg-zinc-900 border border-zinc-700 px-2.5 py-1.5 text-zinc-300"
-                  />
-
-                  <button
-                    onClick={() => removeMonitor(mon.id)}
-                    className="no-print ml-auto p-1.5 text-zinc-500 hover:text-red-400"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
-
-                      {/* SEZIONE LINEE AUX & BARRE VOLUME IN SPIA */}
+      {/* SEZIONE LINEE AUX & BARRE VOLUME COMPATTE */}
       <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 md:p-5 space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-bold text-white">
