@@ -34,7 +34,7 @@ export interface InputChannel {
 export interface AuxLevelItem {
   id: string;
   source: string;
-  level: "Basso +" | "Medio ++" | "Alto +++";
+  volume: number; // 0 - 100%
 }
 
 export interface MonitorSend {
@@ -58,9 +58,9 @@ export interface StageSetup {
 const DEFAULT_SETUPS: StageSetup[] = [
   {
     id: "setup-master",
-    name: "Master Band Completa (12 Ch)",
-    techContact: "Referente Tecnico Band — Tel: +39 333 0000000",
-    stageNotes: "Richieste 3 prese 220V Schuko sul palco (Front, Chitarra, Batteria).",
+    name: "Setup Palco Principal",
+    techContact: "",
+    stageNotes: "",
     nodes: [
       { id: "n1", label: "Batteria", role: "musician", x: 50, y: 24 },
       { id: "n2", label: "Basso", role: "musician", x: 25, y: 38 },
@@ -70,37 +70,8 @@ const DEFAULT_SETUPS: StageSetup[] = [
       { id: "n7", label: "IEM: Batteria", role: "iem", x: 63, y: 24 },
       { id: "n6", label: "220V", role: "power", x: 18, y: 22 },
     ],
-    channels: [
-      { id: "c1", channelNum: 1, source: "Cassa (Kick)", micOrDi: "Beta 52 / D6", phantom48v: false, notes: "" },
-      { id: "c2", channelNum: 2, source: "Rullante (Snare)", micOrDi: "SM57", phantom48v: false, notes: "" },
-      { id: "c3", channelNum: 3, source: "Overhead L/R", micOrDi: "Condensatori", phantom48v: true, notes: "Coppia stereo" },
-      { id: "c4", channelNum: 4, source: "Basso Elettrico", micOrDi: "DI Box Attiva", phantom48v: true, notes: "Pre-EQ" },
-      { id: "c5", channelNum: 5, source: "Chitarra Elettrica", micOrDi: "SM57 su coni", phantom48v: false, notes: "" },
-      { id: "c6", channelNum: 6, source: "Voce Lead", micOrDi: "SM58 / Beta 58", phantom48v: false, notes: "Asta giraffa" },
-    ],
-    monitors: [
-      {
-        id: "m1",
-        auxName: "AUX 1",
-        targetNodeLabel: "Spia: Voce Lead",
-        levels: [
-          { id: "l1", source: "Voce Lead", level: "Alto +++" },
-          { id: "l2", source: "Chitarra Elettrica", level: "Medio ++" },
-          { id: "l3", source: "Cassa (Kick)", level: "Basso +" },
-        ],
-        notes: "",
-      },
-      {
-        id: "m2",
-        auxName: "AUX 2",
-        targetNodeLabel: "IEM: Batteria",
-        levels: [
-          { id: "l4", source: "Basso Elettrico", level: "Alto +++" },
-          { id: "l5", source: "Voce Lead", level: "Medio ++" },
-        ],
-        notes: "Click richiesto",
-      },
-    ],
+    channels: [],
+    monitors: [],
   },
 ];
 export default function StagePlotBuilder() {
@@ -228,8 +199,8 @@ export default function StagePlotBuilder() {
     const newCh: InputChannel = {
       id: `ch-${Date.now()}`,
       channelNum: nextNum,
-      source: "Nuovo Strumento",
-      micOrDi: "SM57 / DI",
+      source: "",
+      micOrDi: "",
       phantom48v: false,
       notes: "",
     };
@@ -249,7 +220,6 @@ export default function StagePlotBuilder() {
     updateCurrent({ channels: filtered });
   };
 
-  // Aggiunge AUX 1, AUX 2, AUX 3... assegnando una Spia/IEM dalla mappa
   const addMonitor = () => {
     const nextNum = activeSetup.monitors.length + 1;
     const alreadyAssigned = new Set(activeSetup.monitors.map((m) => m.targetNodeLabel));
@@ -281,9 +251,13 @@ export default function StagePlotBuilder() {
   };
 
   const addLevelToAux = (auxId: string) => {
+    const validChannels = activeSetup.channels.filter((c) => c.source.trim() !== "");
     const chosenSource =
-      selectedSourceByAux[auxId] || activeSetup.channels[0]?.source || "";
-    if (!chosenSource) return;
+      selectedSourceByAux[auxId] || validChannels[0]?.source || "";
+    if (!chosenSource) {
+      alert("Inserisci prima almeno uno strumento nella Input List!");
+      return;
+    }
 
     const targetMon = activeSetup.monitors.find((m) => m.id === auxId);
     if (!targetMon) return;
@@ -292,21 +266,17 @@ export default function StagePlotBuilder() {
     const newItem: AuxLevelItem = {
       id: `lvl-${Date.now()}`,
       source: chosenSource,
-      level: "Medio ++",
+      volume: 65,
     };
     updateMonitor(auxId, { levels: [...currentLevels, newItem] });
   };
 
-  const updateAuxLevel = (
-    auxId: string,
-    lvlId: string,
-    level: AuxLevelItem["level"]
-  ) => {
+  const updateAuxVolume = (auxId: string, lvlId: string, volume: number) => {
     const targetMon = activeSetup.monitors.find((m) => m.id === auxId);
     if (!targetMon) return;
     updateMonitor(auxId, {
       levels: (targetMon.levels || []).map((l) =>
-        l.id === lvlId ? { ...l, level } : l
+        l.id === lvlId ? { ...l, volume } : l
       ),
     });
   };
@@ -376,6 +346,7 @@ export default function StagePlotBuilder() {
             <label className="block text-xs text-zinc-400 mb-1">Contatto Referente Tecnico</label>
             <input
               type="text"
+              placeholder="Nome e Telefono referente band"
               value={activeSetup.techContact}
               onChange={(e) => updateCurrent({ techContact: e.target.value })}
               className="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-white"
@@ -386,6 +357,7 @@ export default function StagePlotBuilder() {
           <label className="block text-xs text-zinc-400 mb-1">Note Generali Palco & Corrente</label>
           <input
             type="text"
+            placeholder="Es. Richieste prese 220V Schuko, pedana batteria..."
             value={activeSetup.stageNotes}
             onChange={(e) => updateCurrent({ stageNotes: e.target.value })}
             className="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-zinc-200"
@@ -511,71 +483,80 @@ export default function StagePlotBuilder() {
           </button>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-zinc-800 text-zinc-400">
-                <th className="py-2 pr-2 w-12">CH</th>
-                <th className="py-2 px-2">Strumento / Sorgente</th>
-                <th className="py-2 px-2">Microfono / DI</th>
-                <th className="py-2 px-2 text-center w-16">+48V</th>
-                <th className="py-2 px-2">Note / Asta</th>
-                <th className="py-2 pl-2 w-8 no-print"></th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-800/70">
-              {activeSetup.channels.map((ch) => (
-                <tr key={ch.id}>
-                  <td className="py-2 pr-2 font-mono font-black text-amber-500">
-                    {ch.channelNum}
-                  </td>
-                  <td className="py-1.5 px-1">
-                    <input
-                      type="text"
-                      value={ch.source}
-                      onChange={(e) => updateChannel(ch.id, { source: e.target.value })}
-                      className="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-2.5 py-1.5 text-white"
-                    />
-                  </td>
-                  <td className="py-1.5 px-1">
-                    <input
-                      type="text"
-                      value={ch.micOrDi}
-                      onChange={(e) => updateChannel(ch.id, { micOrDi: e.target.value })}
-                      className="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-2.5 py-1.5 text-zinc-200"
-                    />
-                  </td>
-                  <td className="py-1.5 px-1 text-center">
-                    <input
-                      type="checkbox"
-                      checked={ch.phantom48v}
-                      onChange={(e) => updateChannel(ch.id, { phantom48v: e.target.checked })}
-                      className="h-4 w-4 accent-amber-500"
-                    />
-                  </td>
-                  <td className="py-1.5 px-1">
-                    <input
-                      type="text"
-                      value={ch.notes}
-                      onChange={(e) => updateChannel(ch.id, { notes: e.target.value })}
-                      className="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-2.5 py-1.5 text-zinc-300"
-                    />
-                  </td>
-                  <td className="py-1.5 pl-1 no-print">
-                    <button
-                      onClick={() => removeChannel(ch.id)}
-                      className="p-1 text-zinc-500 hover:text-red-400"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </td>
+        {activeSetup.channels.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-zinc-800 bg-zinc-950/60 p-6 text-center text-xs text-zinc-500">
+            Input List vuota. Clicca &quot;Aggiungi Canale&quot; per inserire strumenti e microfoni.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-zinc-800 text-zinc-400">
+                  <th className="py-2 pr-2 w-12">CH</th>
+                  <th className="py-2 px-2">Strumento / Sorgente</th>
+                  <th className="py-2 px-2">Microfono / DI</th>
+                  <th className="py-2 px-2 text-center w-16">+48V</th>
+                  <th className="py-2 px-2">Note / Asta</th>
+                  <th className="py-2 pl-2 w-8 no-print"></th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-zinc-800/70">
+                {activeSetup.channels.map((ch) => (
+                  <tr key={ch.id}>
+                    <td className="py-2 pr-2 font-mono font-black text-amber-500">
+                      {ch.channelNum}
+                    </td>
+                    <td className="py-1.5 px-1">
+                      <input
+                        type="text"
+                        placeholder="es. Cassa, Voce Lead..."
+                        value={ch.source}
+                        onChange={(e) => updateChannel(ch.id, { source: e.target.value })}
+                        className="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-2.5 py-1.5 text-white"
+                      />
+                    </td>
+                    <td className="py-1.5 px-1">
+                      <input
+                        type="text"
+                        placeholder="es. SM57, DI Attiva..."
+                        value={ch.micOrDi}
+                        onChange={(e) => updateChannel(ch.id, { micOrDi: e.target.value })}
+                        className="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-2.5 py-1.5 text-zinc-200"
+                      />
+                    </td>
+                    <td className="py-1.5 px-1 text-center">
+                      <input
+                        type="checkbox"
+                        checked={ch.phantom48v}
+                        onChange={(e) => updateChannel(ch.id, { phantom48v: e.target.checked })}
+                        className="h-4 w-4 accent-amber-500"
+                      />
+                    </td>
+                    <td className="py-1.5 px-1">
+                      <input
+                        type="text"
+                        placeholder="es. Asta giraffa..."
+                        value={ch.notes}
+                        onChange={(e) => updateChannel(ch.id, { notes: e.target.value })}
+                        className="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-2.5 py-1.5 text-zinc-300"
+                      />
+                    </td>
+                    <td className="py-1.5 pl-1 no-print">
+                      <button
+                        onClick={() => removeChannel(ch.id)}
+                        className="p-1 text-zinc-500 hover:text-red-400"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
-      {/* SEZIONE LINEE AUX & LIVELLI APPROSSIMATIVI IN SPIA */}
+      {/* SEZIONE LINEE AUX & BARRE VOLUME IN SPIA */}
       <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5 space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-bold text-white">
@@ -595,8 +576,11 @@ export default function StagePlotBuilder() {
             const existsOnStage = stageMonitorNodes.some(
               (n) => n.label === targetValue
             );
+            const namedChannels = activeSetup.channels.filter(
+              (c) => c.source.trim() !== ""
+            );
             const selectedSource =
-              selectedSourceByAux[mon.id] || activeSetup.channels[0]?.source || "";
+              selectedSourceByAux[mon.id] || namedChannels[0]?.source || "";
 
             return (
               <div
@@ -644,44 +628,48 @@ export default function StagePlotBuilder() {
                   </button>
                 </div>
 
-                <div className="pl-2 border-l-2 border-zinc-800 space-y-2">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {(mon.levels || []).map((lvl) => (
-                      <div
-                        key={lvl.id}
-                        className="flex items-center gap-1.5 rounded-lg bg-zinc-900 border border-zinc-700 px-2 py-1"
-                      >
-                        <span className="font-semibold text-zinc-200">{lvl.source}</span>
-                        <select
-                          value={lvl.level}
-                          onChange={(e) =>
-                            updateAuxLevel(
-                              mon.id,
-                              lvl.id,
-                              e.target.value as AuxLevelItem["level"]
-                            )
-                          }
-                          className={`rounded px-1.5 py-0.5 text-[11px] font-bold bg-zinc-950 border border-zinc-700 ${
-                            lvl.level === "Alto +++"
-                              ? "text-amber-400"
-                              : lvl.level === "Medio ++"
-                              ? "text-emerald-400"
-                              : "text-zinc-400"
-                          }`}
-                        >
-                          <option value="Basso +">Basso +</option>
-                          <option value="Medio ++">Medio ++</option>
-                          <option value="Alto +++">Alto +++</option>
-                        </select>
-                        <button
-                          onClick={() => removeAuxLevel(mon.id, lvl.id)}
-                          className="no-print text-zinc-500 hover:text-red-400 pl-0.5"
-                        >
-                          ×
-                        </button>
-                      </div>
-                    ))}
-                  </div>
+                {/* BARRE VOLUME APPROSSIMATIVE STRUMENTI IN SPIA */}
+                <div className="pl-3 border-l-2 border-zinc-800 space-y-2.5">
+                  {(mon.levels || []).length > 0 && (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                      {(mon.levels || []).map((lvl) => {
+                        const vol = typeof lvl.volume === "number" ? lvl.volume : 65;
+                        return (
+                          <div
+                            key={lvl.id}
+                            className="flex items-center gap-2.5 rounded-lg bg-zinc-900 border border-zinc-800 px-3 py-2"
+                          >
+                            <span className="w-28 truncate font-semibold text-zinc-200">
+                              {lvl.source}
+                            </span>
+
+                            <input
+                              type="range"
+                              min={0}
+                              max={100}
+                              step={5}
+                              value={vol}
+                              onChange={(e) =>
+                                updateAuxVolume(mon.id, lvl.id, Number(e.target.value))
+                              }
+                              className="flex-1 accent-amber-500 cursor-pointer h-1.5 bg-zinc-800 rounded-lg"
+                            />
+
+                            <span className="w-10 text-right font-mono font-bold text-amber-400">
+                              {vol}%
+                            </span>
+
+                            <button
+                              onClick={() => removeAuxLevel(mon.id, lvl.id)}
+                              className="no-print text-zinc-500 hover:text-red-400 pl-1"
+                            >
+                              ×
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
 
                   <div className="no-print flex flex-wrap items-center gap-1.5">
                     <select
@@ -694,17 +682,21 @@ export default function StagePlotBuilder() {
                       }
                       className="rounded-lg bg-zinc-900 border border-zinc-800 px-2.5 py-1 text-[11px] text-zinc-300"
                     >
-                      {activeSetup.channels.map((ch) => (
-                        <option key={ch.id} value={ch.source}>
-                          Ch {ch.channelNum}: {ch.source}
-                        </option>
-                      ))}
+                      {namedChannels.length === 0 ? (
+                        <option value="">Aggiungi prima canali nella Input List</option>
+                      ) : (
+                        namedChannels.map((ch) => (
+                          <option key={ch.id} value={ch.source}>
+                            Ch {ch.channelNum}: {ch.source}
+                          </option>
+                        ))
+                      )}
                     </select>
                     <button
                       onClick={() => addLevelToAux(mon.id)}
                       className="rounded-lg bg-zinc-800 hover:bg-zinc-700 px-2.5 py-1 text-[11px] font-semibold text-amber-400 border border-zinc-700"
                     >
-                      + Livello in spia
+                      + Aggiungi strumento in spia
                     </button>
                   </div>
                 </div>
