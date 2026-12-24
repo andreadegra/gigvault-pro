@@ -44,6 +44,37 @@ export default function GigVaultApp() {
     { id: "vault", label: "Gear Vault", shortLabel: "Strumenti", icon: ShieldCheck },
   ];
 
+    const handleResetAll = async () => {
+    const firstCheck = window.confirm(
+      "⚠️ ATTENZIONE: Stai per cancellare TUTTE le scalette, i testi, lo stage plot e l'inventario.\n\nSei sicuro di voler procedere?"
+    );
+    if (!firstCheck) return;
+
+    const secondCheck = window.prompt(
+      "🛑 SECONDA CONFERMA DI SICUREZZA:\nQuesta operazione è irreversibile.\n\nScrivi CANCELLA in maiuscolo per resettare completamente l'app:"
+    );
+    if (secondCheck?.trim().toUpperCase() !== "CANCELLA") {
+      alert("Operazione annullata. Nessun dato è stato eliminato.");
+      return;
+    }
+
+    try {
+      localStorage.clear();
+      sessionStorage.clear();
+      if ("databases" in indexedDB) {
+        const dbs = await indexedDB.databases();
+        for (const db of dbs) {
+          if (db.name) indexedDB.deleteDatabase(db.name);
+        }
+      }
+    } catch (e) {
+      console.error("Errore durante il reset:", e);
+    }
+
+    window.location.reload();
+  };
+
+
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
       <input
@@ -105,6 +136,14 @@ export default function GigVaultApp() {
               <Upload className="h-3.5 w-3.5" />
               Importa
             </button>
+          <button
+          type="button"
+          onClick={handleResetAll}
+          className="mt-2 w-full flex items-center justify-center gap-1.5 rounded-xl border border-red-500/30 bg-red-500/10 hover:bg-red-500/20 px-3 py-2 text-xs font-bold text-red-400 transition"
+        >
+          <span>🗑️ Cancella Tutto (Reset App)</span>
+        </button>
+
           </div>
         </div>
       </aside>
