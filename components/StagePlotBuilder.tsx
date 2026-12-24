@@ -10,7 +10,7 @@ import {
   Volume2,
   Headphones,
   Zap,
-  GripHorizontal,
+  User,
   ChevronDown,
   ChevronUp,
   Search,
@@ -78,6 +78,7 @@ export default function StagePlotBuilder() {
   const [activeId, setActiveId] = useState<string>("setup-master");
   const [loaded, setLoaded] = useState<boolean>(false);
   const [draggingNodeId, setDraggingNodeId] = useState<string | null>(null);
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [expandedStage, setExpandedStage] = useState<boolean>(false);
   const [openAuxIds, setOpenAuxIds] = useState<Record<string, boolean>>({});
   const [auxSearch, setAuxSearch] = useState<Record<string, string>>({});
@@ -100,9 +101,20 @@ export default function StagePlotBuilder() {
 
   const activeSetup = setups.find((s) => s.id === activeId) || setups[0];
 
+  const getNodeShortCode = (node: StageNode) => {
+    const sameRoleNodes = activeSetup.nodes.filter((n) => n.role === node.role);
+    const idx = sameRoleNodes.findIndex((n) => n.id === node.id) + 1;
+    if (node.role === "musician") return `${idx}`;
+    if (node.role === "monitor") return `S${idx}`;
+    if (node.role === "iem") return `I${idx}`;
+    return "";
+  };
+
   const stageMonitorNodes = activeSetup.nodes.filter(
     (n) => n.role === "monitor" || n.role === "iem"
   );
+
+  const selectedNode = activeSetup.nodes.find((n) => n.id === selectedNodeId) || null;
 
   const updateCurrent = (patch: Partial<StageSetup>) => {
     const updated = setups.map((s) =>
@@ -166,9 +178,11 @@ export default function StagePlotBuilder() {
       y: 48,
     };
     updateCurrent({ nodes: [...activeSetup.nodes, newNode] });
+    setSelectedNodeId(newNode.id);
   };
 
   const removeNode = (id: string) => {
+    if (selectedNodeId === id) setSelectedNodeId(null);
     updateCurrent({ nodes: activeSetup.nodes.filter((n) => n.id !== id) });
   };
 
@@ -317,7 +331,7 @@ export default function StagePlotBuilder() {
         </div>
       </div>
 
-      {/* PIANTA DEL PALCO DRAG & DROP */}
+      {/* PIANTA DEL PALCO SOLO SIMBOLI + LEGENDA NUMERATA */}
       <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-sm font-bold text-white">
@@ -367,54 +381,115 @@ export default function StagePlotBuilder() {
             </button>
           </div>
         </div>
-
-        {/* AREA PALCO */}
+        {/* AREA PALCO CON SIMBOLI COMPATTI */}
         <div
           ref={stageRef}
           onPointerMove={handlePointerMove}
           onPointerUp={() => setDraggingNodeId(null)}
           onPointerLeave={() => setDraggingNodeId(null)}
           className={`relative w-full rounded-xl border-2 border-dashed border-zinc-700 bg-zinc-950 overflow-hidden touch-none select-none transition-all ${
-            expandedStage ? "h-[520px] md:h-[620px]" : "h-72 md:h-96"
+            expandedStage ? "h-[480px] md:h-[600px]" : "h-72 md:h-96"
           }`}
         >
           <span className="absolute top-2 left-3 text-[10px] font-bold uppercase tracking-widest text-zinc-600">
             FONDO PALCO
           </span>
+
+          {selectedNode && (
+            <span className="no-print absolute top-2 right-3 rounded-md bg-zinc-900/95 border border-zinc-700 px-2 py-0.5 text-[11px] font-bold text-white shadow">
+              {getNodeShortCode(selectedNode) && `[${getNodeShortCode(selectedNode)}] `}
+              {selectedNode.label}
+            </span>
+          )}
+
           <span className="absolute bottom-2 inset-x-0 text-center text-[10px] font-black uppercase tracking-widest text-amber-500/70">
             ▼ FRONTE PALCO / PUBBLICO ▼
           </span>
 
           {activeSetup.nodes.map((node) => {
+            const shortCode = getNodeShortCode(node);
+            const isSelected = selectedNodeId === node.id;
             const styleByRole =
               node.role === "musician"
-                ? "bg-amber-500 text-zinc-950 border-amber-300 font-bold"
+                ? "bg-amber-500 text-zinc-950 border-amber-300 font-black"
                 : node.role === "monitor"
-                ? "bg-sky-500/20 text-sky-300 border-sky-500 font-semibold"
+                ? "bg-sky-500/25 text-sky-300 border-sky-400 font-bold"
                 : node.role === "iem"
-                ? "bg-purple-500/20 text-purple-300 border-purple-500 font-semibold"
-                : "bg-yellow-500/20 text-yellow-300 border-yellow-500 font-mono font-bold";
+                ? "bg-purple-500/25 text-purple-300 border-purple-400 font-bold"
+                : "bg-yellow-500/25 text-yellow-300 border-yellow-400 font-bold";
 
             return (
               <div
                 key={node.id}
-                onPointerDown={() => setDraggingNodeId(node.id)}
+                title={node.label}
+                onPointerDown={() => {
+                  setDraggingNodeId(node.id);
+                  setSelectedNodeId(node.id);
+                }}
                 style={{ left: `${node.x}%`, top: `${node.y}%` }}
-                className={`absolute -translate-x-1/2 -translate-y-1/2 flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] shadow-lg cursor-grab active:cursor-grabbing ${styleByRole}`}
+                className={`absolute -translate-x-1/2 -translate-y-1/2 flex items-center justify-center gap-0.5 rounded-full border px-2 py-1 text-[11px] shadow-lg cursor-grab active:cursor-grabbing ${styleByRole} ${
+                  isSelected ? "ring-2 ring-white scale-110 z-10" : ""
+                }`}
               >
-                <GripHorizontal className="h-3 w-3 opacity-60 no-print" />
-                <span className="whitespace-nowrap">{node.label}</span>
-                <button
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onClick={() => removeNode(node.id)}
-                  className="no-print ml-1 opacity-60 hover:opacity-100"
-                >
-                  ×
-                </button>
+                {node.role === "musician" && <User className="h-3.5 w-3.5" />}
+                {node.role === "monitor" && <Volume2 className="h-3.5 w-3.5" />}
+                {node.role === "iem" && <Headphones className="h-3.5 w-3.5" />}
+                {node.role === "power" && <Zap className="h-3.5 w-3.5" />}
+                {shortCode && <span className="font-mono text-[10px]">{shortCode}</span>}
               </div>
             );
           })}
         </div>
+
+        {/* LEGENDA SIMBOLI PALCO */}
+        {activeSetup.nodes.length > 0 && (
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-1.5 pt-1">
+            {activeSetup.nodes.map((node) => {
+              const shortCode = getNodeShortCode(node);
+              const isSelected = selectedNodeId === node.id;
+              const badgeColor =
+                node.role === "musician"
+                  ? "bg-amber-500 text-zinc-950"
+                  : node.role === "monitor"
+                  ? "bg-sky-500/25 text-sky-300 border border-sky-500/50"
+                  : node.role === "iem"
+                  ? "bg-purple-500/25 text-purple-300 border border-purple-500/50"
+                  : "bg-yellow-500/25 text-yellow-300 border border-yellow-500/50";
+
+              return (
+                <div
+                  key={node.id}
+                  onClick={() => setSelectedNodeId(node.id)}
+                  className={`flex items-center justify-between gap-1.5 rounded-lg border px-2 py-1 text-[11px] cursor-pointer ${
+                    isSelected
+                      ? "bg-zinc-900 border-amber-500/60"
+                      : "bg-zinc-950 border-zinc-800"
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span
+                      className={`shrink-0 inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold ${badgeColor}`}
+                    >
+                      {node.role === "power" ? <Zap className="h-3 w-3" /> : shortCode}
+                    </span>
+                    <span className="truncate font-semibold text-zinc-200">
+                      {node.label}
+                    </span>
+                  </div>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      removeNode(node.id);
+                    }}
+                    className="no-print shrink-0 text-zinc-500 hover:text-red-400 px-1"
+                  >
+                    ×
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
       {/* INPUT LIST: SCHEDE COMPATTE SU MOBILE + TABELLA SU DESKTOP */}
       <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3">
@@ -490,7 +565,6 @@ export default function StagePlotBuilder() {
                 </div>
               ))}
             </div>
-
             {/* VISTA DESKTOP & STAMPA PDF */}
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left text-xs">
@@ -668,7 +742,6 @@ export default function StagePlotBuilder() {
                       ))}
                     </div>
                   )}
-
                   {/* PANNELLO FADER ESPANDIBILE CON RICERCA */}
                   {isOpen && (
                     <div className="no-print pt-2 border-t border-zinc-800/80 space-y-2.5">
