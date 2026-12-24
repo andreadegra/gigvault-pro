@@ -31,12 +31,18 @@ export interface InputChannel {
   notes: string;
 }
 
+export interface AuxLevelItem {
+  id: string;
+  source: string;
+  level: "Basso +" | "Medio ++" | "Alto +++";
+}
+
 export interface MonitorSend {
   id: string;
   auxName: string;
-  recipient: string;
-  type: "Wedge (Spia)" | "In-Ear Monitor (IEM)" | "Wedge + IEM";
-  mixRequest: string;
+  targetNodeLabel: string;
+  levels?: AuxLevelItem[];
+  notes?: string;
 }
 
 export interface StageSetup {
@@ -73,8 +79,27 @@ const DEFAULT_SETUPS: StageSetup[] = [
       { id: "c6", channelNum: 6, source: "Voce Lead", micOrDi: "SM58 / Beta 58", phantom48v: false, notes: "Asta giraffa" },
     ],
     monitors: [
-      { id: "m1", auxName: "AUX 1", recipient: "Spia: Voce Lead", type: "Wedge (Spia)", mixRequest: "Voce alta, Chitarra, un po' di Cassa" },
-      { id: "m2", auxName: "AUX 2", recipient: "IEM: Batteria", type: "In-Ear Monitor (IEM)", mixRequest: "Click + Basso + Voce guida" },
+      {
+        id: "m1",
+        auxName: "AUX 1",
+        targetNodeLabel: "Spia: Voce Lead",
+        levels: [
+          { id: "l1", source: "Voce Lead", level: "Alto +++" },
+          { id: "l2", source: "Chitarra Elettrica", level: "Medio ++" },
+          { id: "l3", source: "Cassa (Kick)", level: "Basso +" },
+        ],
+        notes: "",
+      },
+      {
+        id: "m2",
+        auxName: "AUX 2",
+        targetNodeLabel: "IEM: Batteria",
+        levels: [
+          { id: "l4", source: "Basso Elettrico", level: "Alto +++" },
+          { id: "l5", source: "Voce Lead", level: "Medio ++" },
+        ],
+        notes: "Click richiesto",
+      },
     ],
   },
 ];
@@ -84,6 +109,7 @@ export default function StagePlotBuilder() {
   const [loaded, setLoaded] = useState<boolean>(false);
   const [draggingNodeId, setDraggingNodeId] = useState<string | null>(null);
   const [selectedMonitorTarget, setSelectedMonitorTarget] = useState<string>("");
+  const [selectedSourceByAux, setSelectedSourceByAux] = useState<Record<string, string>>({});
   const stageRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -103,9 +129,7 @@ export default function StagePlotBuilder() {
 
   const activeSetup = setups.find((s) => s.id === activeId) || setups[0];
 
-  // Musicisti presenti sulla mappa
   const musicianNodes = activeSetup.nodes.filter((n) => n.role === "musician");
-  // Spie e IEM già posizionati sulla mappa (es. "IEM: Batteria", "Spia: Voce Lead")
   const stageMonitorNodes = activeSetup.nodes.filter(
     (n) => n.role === "monitor" || n.role === "iem"
   );
@@ -225,26 +249,20 @@ export default function StagePlotBuilder() {
     updateCurrent({ channels: filtered });
   };
 
-  // Quando aggiungi una linea Aux, pesca il primo monitor/IEM della mappa non ancora assegnato
+  // Aggiunge AUX 1, AUX 2, AUX 3... assegnando una Spia/IEM dalla mappa
   const addMonitor = () => {
-    const nextAux = activeSetup.monitors.length + 1;
-    const alreadyAssigned = new Set(activeSetup.monitors.map((m) => m.recipient));
+    const nextNum = activeSetup.monitors.length + 1;
+    const alreadyAssigned = new Set(activeSetup.monitors.map((m) => m.targetNodeLabel));
     const nextUnassigned =
       stageMonitorNodes.find((n) => !alreadyAssigned.has(n.label)) ||
       stageMonitorNodes[0];
 
-    const defaultRecipient = nextUnassigned ? nextUnassigned.label : "Spia: Voce Lead";
-    const defaultType: MonitorSend["type"] =
-      nextUnassigned?.role === "iem" || defaultRecipient.startsWith("IEM:")
-        ? "In-Ear Monitor (IEM)"
-        : "Wedge (Spia)";
-
     const newMon: MonitorSend = {
       id: `mon-${Date.now()}`,
-      auxName: `AUX ${nextAux}`,
-      recipient: defaultRecipient,
-      type: defaultType,
-      mixRequest: "Voce + Strumento proprio",
+      auxName: `AUX ${nextNum}`,
+      targetNodeLabel: nextUnassigned ? nextUnassigned.label : "",
+      levels: [],
+      notes: "",
     };
     updateCurrent({ monitors: [...activeSetup.monitors, newMon] });
   };
@@ -256,7 +274,49 @@ export default function StagePlotBuilder() {
   };
 
   const removeMonitor = (id: string) => {
-    updateCurrent({ monitors: activeSetup.monitors.filter((m) => m.id !== id) });
+    const renumbered = activeSetup.monitors
+      .filter((m) => m.id !== id)
+      .map((m, idx) => ({ ...m, auxName: `AUX ${idx + 1}` }));
+    updateCurrent({ monitors: renumbered });
+  };
+
+  const addLevelToAux = (auxId: string) => {
+    const chosenSource =
+      selectedSourceByAux[auxId] || activeSetup.channels[0]?.source || "";
+    if (!chosenSource) return;
+
+    const targetMon = activeSetup.monitors.find((m) => m.id === auxId);
+    if (!targetMon) return;
+
+    const currentLevels = targetMon.levels || [];
+    const newItem: AuxLevelItem = {
+      id: `lvl-${Date.now()}`,
+      source: chosenSource,
+      level: "Medio ++",
+    };
+    updateMonitor(auxId, { levels: [...currentLevels, newItem] });
+  };
+
+  const updateAuxLevel = (
+    auxId: string,
+    lvlId: string,
+    level: AuxLevelItem["level"]
+  ) => {
+    const targetMon = activeSetup.monitors.find((m) => m.id === auxId);
+    if (!targetMon) return;
+    updateMonitor(auxId, {
+      levels: (targetMon.levels || []).map((l) =>
+        l.id === lvlId ? { ...l, level } : l
+      ),
+    });
+  };
+
+  const removeAuxLevel = (auxId: string, lvlId: string) => {
+    const targetMon = activeSetup.monitors.find((m) => m.id === auxId);
+    if (!targetMon) return;
+    updateMonitor(auxId, {
+      levels: (targetMon.levels || []).filter((l) => l.id !== lvlId),
+    });
   };
   return (
     <div className="space-y-6">
@@ -515,91 +575,138 @@ export default function StagePlotBuilder() {
           </table>
         </div>
       </div>
-
-      {/* TABELLA MONITOR MIX / SPIA / IEM */}
+      {/* SEZIONE LINEE AUX & LIVELLI APPROSSIMATIVI IN SPIA */}
       <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5 space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-bold text-white">
-            Monitor Mix & In-Ear ({activeSetup.monitors.length} Linee)
+            Linee Aux & Bilanciamento Spie ({activeSetup.monitors.length} Aux)
           </h3>
           <button
             onClick={addMonitor}
             className="no-print flex items-center gap-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 px-3 py-1.5 text-xs font-bold text-sky-400 border border-zinc-700"
           >
-            <Plus className="h-3.5 w-3.5" /> Aggiungi Linea Aux
+            <Plus className="h-3.5 w-3.5" /> Aggiungi AUX
           </button>
         </div>
 
-        <div className="space-y-2">
+        <div className="space-y-3">
           {activeSetup.monitors.map((mon) => {
+            const targetValue = mon.targetNodeLabel || "";
             const existsOnStage = stageMonitorNodes.some(
-              (n) => n.label === mon.recipient
+              (n) => n.label === targetValue
             );
+            const selectedSource =
+              selectedSourceByAux[mon.id] || activeSetup.channels[0]?.source || "";
 
             return (
               <div
                 key={mon.id}
-                className="grid grid-cols-1 md:grid-cols-12 gap-2 items-center rounded-xl bg-zinc-950 border border-zinc-800 p-2.5 text-xs"
+                className="rounded-xl bg-zinc-950 border border-zinc-800 p-3.5 space-y-3 text-xs"
               >
-                <input
-                  type="text"
-                  value={mon.auxName}
-                  onChange={(e) => updateMonitor(mon.id, { auxName: e.target.value })}
-                  className="md:col-span-2 rounded-lg bg-zinc-900 border border-zinc-700 px-2.5 py-1.5 font-mono font-bold text-sky-400"
-                />
-                <select
-                  value={mon.recipient}
-                  onChange={(e) => {
-                    const chosenLabel = e.target.value;
-                    const chosenNode = stageMonitorNodes.find(
-                      (n) => n.label === chosenLabel
-                    );
-                    const autoType: MonitorSend["type"] =
-                      chosenNode?.role === "iem" || chosenLabel.startsWith("IEM:")
-                        ? "In-Ear Monitor (IEM)"
-                        : "Wedge (Spia)";
-                    updateMonitor(mon.id, {
-                      recipient: chosenLabel,
-                      type: autoType,
-                    });
-                  }}
-                  className="md:col-span-3 rounded-lg bg-zinc-900 border border-zinc-700 px-2.5 py-1.5 font-semibold text-white"
-                >
-                  {!existsOnStage && mon.recipient && (
-                    <option value={mon.recipient}>{mon.recipient}</option>
-                  )}
-                  {stageMonitorNodes.map((n) => (
-                    <option key={n.id} value={n.label}>
-                      {n.label}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  value={mon.type}
-                  onChange={(e) =>
-                    updateMonitor(mon.id, {
-                      type: e.target.value as MonitorSend["type"],
-                    })
-                  }
-                  className="md:col-span-3 rounded-lg bg-zinc-900 border border-zinc-700 px-2 py-1.5 text-zinc-200"
-                >
-                  <option value="Wedge (Spia)">Wedge (Spia)</option>
-                  <option value="In-Ear Monitor (IEM)">In-Ear Monitor (IEM)</option>
-                  <option value="Wedge + IEM">Wedge + IEM</option>
-                </select>
-                <input
-                  type="text"
-                  value={mon.mixRequest}
-                  onChange={(e) => updateMonitor(mon.id, { mixRequest: e.target.value })}
-                  className="md:col-span-3 rounded-lg bg-zinc-900 border border-zinc-700 px-2.5 py-1.5 text-zinc-300"
-                />
-                <div className="md:col-span-1 flex justify-end no-print">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-lg bg-sky-500/15 border border-sky-500/40 px-3 py-1.5 font-mono font-black text-sky-400">
+                    {mon.auxName}
+                  </span>
+
+                  <span className="text-zinc-500 font-bold">→</span>
+
+                  <select
+                    value={targetValue}
+                    onChange={(e) =>
+                      updateMonitor(mon.id, { targetNodeLabel: e.target.value })
+                    }
+                    className="min-w-[200px] rounded-lg bg-zinc-900 border border-zinc-700 px-3 py-1.5 font-bold text-white"
+                  >
+                    <option value="">-- Seleziona Spia / IEM dalla mappa --</option>
+                    {!existsOnStage && targetValue && (
+                      <option value={targetValue}>{targetValue}</option>
+                    )}
+                    {stageMonitorNodes.map((n) => (
+                      <option key={n.id} value={n.label}>
+                        {n.label}
+                      </option>
+                    ))}
+                  </select>
+
+                  <input
+                    type="text"
+                    placeholder="Note extra (es. Click, Riverbero...)"
+                    value={mon.notes || ""}
+                    onChange={(e) => updateMonitor(mon.id, { notes: e.target.value })}
+                    className="flex-1 min-w-[180px] rounded-lg bg-zinc-900 border border-zinc-700 px-2.5 py-1.5 text-zinc-300"
+                  />
+
                   <button
                     onClick={() => removeMonitor(mon.id)}
-                    className="p-1 text-zinc-500 hover:text-red-400"
+                    className="no-print ml-auto p-1.5 text-zinc-500 hover:text-red-400"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
+                </div>
+
+                <div className="pl-2 border-l-2 border-zinc-800 space-y-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {(mon.levels || []).map((lvl) => (
+                      <div
+                        key={lvl.id}
+                        className="flex items-center gap-1.5 rounded-lg bg-zinc-900 border border-zinc-700 px-2 py-1"
+                      >
+                        <span className="font-semibold text-zinc-200">{lvl.source}</span>
+                        <select
+                          value={lvl.level}
+                          onChange={(e) =>
+                            updateAuxLevel(
+                              mon.id,
+                              lvl.id,
+                              e.target.value as AuxLevelItem["level"]
+                            )
+                          }
+                          className={`rounded px-1.5 py-0.5 text-[11px] font-bold bg-zinc-950 border border-zinc-700 ${
+                            lvl.level === "Alto +++"
+                              ? "text-amber-400"
+                              : lvl.level === "Medio ++"
+                              ? "text-emerald-400"
+                              : "text-zinc-400"
+                          }`}
+                        >
+                          <option value="Basso +">Basso +</option>
+                          <option value="Medio ++">Medio ++</option>
+                          <option value="Alto +++">Alto +++</option>
+                        </select>
+                        <button
+                          onClick={() => removeAuxLevel(mon.id, lvl.id)}
+                          className="no-print text-zinc-500 hover:text-red-400 pl-0.5"
+                        >
+                          ×
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="no-print flex flex-wrap items-center gap-1.5">
+                    <select
+                      value={selectedSource}
+                      onChange={(e) =>
+                        setSelectedSourceByAux({
+                          ...selectedSourceByAux,
+                          [mon.id]: e.target.value,
+                        })
+                      }
+                      className="rounded-lg bg-zinc-900 border border-zinc-800 px-2.5 py-1 text-[11px] text-zinc-300"
+                    >
+                      {activeSetup.channels.map((ch) => (
+                        <option key={ch.id} value={ch.source}>
+                          Ch {ch.channelNum}: {ch.source}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      onClick={() => addLevelToAux(mon.id)}
+                      className="rounded-lg bg-zinc-800 hover:bg-zinc-700 px-2.5 py-1 text-[11px] font-semibold text-amber-400 border border-zinc-700"
+                    >
+                      + Livello in spia
+                    </button>
+                  </div>
                 </div>
               </div>
             );
