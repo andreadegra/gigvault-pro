@@ -217,6 +217,7 @@ export default function SetlistManager({
   const t = TEXTS[lang];
   const [setlists, setSetlists] = useState<Setlist[]>(DEFAULT_SETLISTS);
   const [isLoaded, setIsLoaded] = useState(false);
+  const [showStagePrint, setShowStagePrint] = useState(false);
 
   const [viewMode, setViewMode] = useState<"list" | "editor" | "live">("list");
   const [selectedSongId, setSelectedSongId] = useState<string>("");
@@ -438,29 +439,9 @@ export default function SetlistManager({
   };
 
   const handlePrintStageSetlist = () => {
-    const printWin = window.open("", "_blank");
-    if (!printWin) return;
-    const rows = songs
-      .map(
-        (s, idx) =>
-          `<div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid #000;padding:10px 0;font-family:sans-serif;">
-            <div style="font-size:28px;font-weight:900;">${idx + 1}. ${s.title.toUpperCase()}</div>
-            <div style="font-size:18px;font-weight:700;">${s.key ? `[${s.key}] ` : ""}${s.bpm} BPM</div>
-          </div>`
-      )
-      .join("");
-    printWin.document.write(
-      `<html><head><title>${activeSetlist.name}</title></head><body style="padding:24px;color:#000;background:#fff;">
-        <h1 style="font-family:sans-serif;font-size:22px;margin-bottom:16px;border-bottom:4px solid #000;padding-bottom:8px;">
-          ${activeSetlist.name.toUpperCase()} — ${songs.length} ${t.tracksCount.toUpperCase()} (${totalMins}m)
-        </h1>
-        ${rows}
-      </body></html>`
-    );
-    printWin.document.close();
-    printWin.focus();
-    printWin.print();
-  };
+  setShowStagePrint(true);
+};
+
 
   const insertTokenInLyrics = (token: string) => {
     const textarea = lyricsTextareaRef.current;
@@ -755,6 +736,55 @@ export default function SetlistManager({
                   .join(" ")
               );
               return u.toString();
+              if (showStagePrint) {
+  return (
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-white text-black p-6 sm:p-10">
+      <div className="no-print flex items-center justify-between gap-2 border-b-2 border-zinc-300 pb-4 mb-6">
+        <button
+          type="button"
+          onClick={() => window.print()}
+          className="flex items-center gap-2 rounded-xl bg-black px-5 py-3 text-sm font-black text-white shadow"
+        >
+          <Printer className="h-4 w-4" />
+          <span>{t.printSetlistBtn} / PDF</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setShowStagePrint(false)}
+          className="flex items-center gap-1.5 rounded-xl bg-zinc-200 px-4 py-3 text-sm font-bold text-black"
+        >
+          <X className="h-4 w-4" />
+          <span>{t.btnCancel}</span>
+        </button>
+      </div>
+
+      <div className="max-w-3xl mx-auto">
+        <h1 className="text-2xl sm:text-3xl font-black uppercase border-b-4 border-black pb-3 mb-4">
+          {activeSetlist.name} — {songs.length} {t.tracksCount} ({totalMins}m)
+        </h1>
+
+        <div className="divide-y-2 divide-black">
+          {songs.map((s, idx) => (
+            <div
+              key={s.id}
+              className="flex items-baseline justify-between gap-4 py-3"
+            >
+              <div className="text-2xl sm:text-3xl font-black uppercase">
+                {idx + 1}. {s.title}
+              </div>
+              <div className="text-base sm:text-lg font-bold font-mono shrink-0">
+                {s.key ? `[${s.key}] ` : ""}
+                {s.bpm} BPM
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
             })()}
             target="_blank"
             rel="noopener noreferrer"
