@@ -1,7 +1,7 @@
-# GigVault PRO — Stato Avanzamento Progetto
+# LiveCue PRO / GigVault PRO — Stato Avanzamento Progetto
 
-**Ultimo aggiornamento:** 25 Dicembre 2026  
-**Stato Deploy:** Pronto per verifica build su Vercel
+**Ultimo aggiornamento:** 25 Dicembre 2026 (ore 02:32)  
+**Prossima sessione programmata:** 27 Dicembre 2026
 
 ---
 
@@ -30,7 +30,14 @@
 
 ---
 
-## 🎯 Prossimi Passi (Prossima Sessione)
-- [ ] Verificare su smartphone e tablet il deploy finale su Vercel (test **Stampa Palco / PDF**, trasposizione Live e 4 schede Utility).
-- [ ] Valutare l'aggiunta di esportazione/importazione backup JSON delle scalette.
-- [ ] Valutare il supporto a pedali Bluetooth (scorrimento pagina / cambio brano).
+## 📅 Da Fare il 27 Dicembre 2026 (Promemoria)
+
+- [ ] **Privacy & Accesso Protetto (Priorità):**
+  - Aggiungere la schermata di blocco con **PIN segreto** in `app/page.tsx` per impedire l'accesso a chiunque abbia il link.
+  - Creare `public/robots.txt` (`Disallow: /`) e aggiungere `robots: { index: false, follow: false }` in `app/layout.tsx` per bloccare Google e i motori di ricerca.
+  - Verificare che il repository GitHub sia impostato su **Private**.
+- [ ] **Icona & SplashScreen:**
+  - Caricare `public/logo.png` e aggiornare `components/BrandLogo.tsx` + `icons` in `app/layout.tsx` (tab del browser).
+  - Aumentare la durata dello `SplashScreen` in `app/page.tsx` da `1250` ms a `2500`–`3000` ms.
+- [ ] **Test sul Campo:**
+  - Verificare su smartphone/tablet **Stampa Palco / PDF**, trasposizione Live e le 4 schede Utility.
