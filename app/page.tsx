@@ -237,15 +237,20 @@ export default function LiveCueApp() {
       {/* Header superiore compatto */}
       <header className="no-print sticky top-0 z-30 border-b border-zinc-800/80 bg-zinc-950/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-2.5 sm:px-4 py-2.5 gap-1.5">
-          <button
+                   <button
             onClick={() => handleSelectTab("home")}
             className="flex items-center gap-2 text-left shrink-0"
           >
-            <LiveCueIcon className="h-8 w-8 rounded-xl shadow" />
+            <img
+              src="/logo.png"
+              alt="LiveCue PRO"
+              className="h-8 w-8 rounded-xl object-contain shadow"
+            />
             <span className="text-sm sm:text-base font-black tracking-tight text-white">
               LiveCue <span className="text-emerald-400">PRO</span>
             </span>
           </button>
+
 
           {/* Menu Desktop */}
           <nav className="hidden md:flex items-center gap-1 rounded-xl bg-zinc-900 p-1 border border-zinc-800">
