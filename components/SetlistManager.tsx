@@ -20,6 +20,8 @@ import {
   Search,
   Sparkles,
   ClipboardPaste,
+  Printer,
+  Share2,
 } from "lucide-react";
 import { playClickSound, ClickSoundType } from "@/lib/audioEngine";
 import { loadStoreData, saveStoreData } from "@/lib/storage";
@@ -72,11 +74,37 @@ const QUICK_CHORDS = [
   "[Bm]",
   "[G7]",
 ];
+
+const NOTES_SHARP = [
+  "C",
+  "C#",
+  "D",
+  "D#",
+  "E",
+  "F",
+  "F#",
+  "G",
+  "G#",
+  "A",
+  "A#",
+  "B",
+];
+
+const FLAT_TO_SHARP: Record<string, string> = {
+  Db: "C#",
+  Eb: "D#",
+  Gb: "F#",
+  Ab: "G#",
+  Bb: "A#",
+};
 const TEXTS = {
   it: {
     newSetlist: "Nuova",
     renameSetlist: "Rinomina",
     cloneSetlist: "Clona",
+    copySetlistBtn: "Copia Lista",
+    printSetlistBtn: "Stampa Palco",
+    copiedSetlistMsg: "Scaletta copiata! Pronta da incollare su WhatsApp o Borderò.",
     promptNewSetlist: "Nome nuova scaletta:",
     promptRenameSetlist: "Nuovo nome scaletta:",
     promptCloneSetlist: "Nome della copia:",
@@ -117,6 +145,8 @@ const TEXTS = {
     prevBtn: "Prec",
     nextBtn: "Succ",
     scrollLabel: "Scroll",
+    transposeLabel: "Tono",
+    wakeLockActive: "Schermo Attivo",
     noLyricsMsg:
       "Nessun testo inserito per questo brano. Premi 'Modifica' per aggiungerlo.",
   },
@@ -124,6 +154,9 @@ const TEXTS = {
     newSetlist: "New",
     renameSetlist: "Rename",
     cloneSetlist: "Clone",
+    copySetlistBtn: "Copy List",
+    printSetlistBtn: "Stage Print",
+    copiedSetlistMsg: "Setlist copied! Ready to paste on WhatsApp or cue sheet.",
     promptNewSetlist: "New setlist name:",
     promptRenameSetlist: "Rename setlist:",
     promptCloneSetlist: "Cloned setlist name:",
@@ -164,6 +197,8 @@ const TEXTS = {
     prevBtn: "Prev",
     nextBtn: "Next",
     scrollLabel: "Scroll",
+    transposeLabel: "Key",
+    wakeLockActive: "Screen Awake",
     noLyricsMsg:
       "No lyrics added for this song yet. Tap 'Edit' to add them.",
   },
@@ -192,6 +227,10 @@ export default function SetlistManager({
 
   const [autoScroll, setAutoScroll] = useState(false);
   const [scrollSpeed, setScrollSpeed] = useState(2);
+  const [transposeSemitones, setTransposeSemitones] = useState(0);
+  const [liveFontStep, setLiveFontStep] = useState<0 | 1 | 2>(1);
+  const [isWakeLocked, setIsWakeLocked] = useState(false);
+
   const lyricsContainerRef = useRef<HTMLDivElement | null>(null);
   const lyricsTextareaRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -242,6 +281,37 @@ export default function SetlistManager({
   useEffect(() => {
     if (isLoaded) saveStoreData("setlists", setlists);
   }, [setlists, isLoaded]);
+
+  // Screen Wake Lock automatico nella vista Live
+  useEffect(() => {
+    let wakeLockSentinel: { release: () => Promise<void> } | null = null;
+    const requestWakeLock = async () => {
+      if (viewMode !== "live") {
+        setIsWakeLocked(false);
+        return;
+      }
+      try {
+        const nav = navigator as unknown as {
+          wakeLock?: {
+            request: (type: "screen") => Promise<{ release: () => Promise<void> }>;
+          };
+        };
+        if (nav.wakeLock) {
+          wakeLockSentinel = await nav.wakeLock.request("screen");
+          setIsWakeLocked(true);
+        }
+      } catch {
+        setIsWakeLocked(false);
+      }
+    };
+    requestWakeLock();
+    return () => {
+      if (wakeLockSentinel) {
+        wakeLockSentinel.release().catch(() => {});
+        setIsWakeLocked(false);
+      }
+    };
+  }, [viewMode]);
 
   const activeSetlist =
     setlists.find((s) => s.id === activeSetlistId) ||
@@ -314,13 +384,23 @@ export default function SetlistManager({
     return () => clearInterval(interval);
   }, [autoScroll, scrollSpeed]);
 
+  const transposeSingleChord = (chord: string, semitones: number): string => {
+    if (semitones === 0) return chord;
+    return chord.replace(/([A-G](?:#|b)?)/g, (root) => {
+      const normalized = FLAT_TO_SHARP[root] || root;
+      const idx = NOTES_SHARP.indexOf(normalized);
+      if (idx === -1) return root;
+      const nextIdx = (idx + semitones + 120) % 12;
+      return NOTES_SHARP[nextIdx];
+    });
+  };
+
   const formatRawChordsText = (raw: string) => {
     const chordRegex =
       /(?<![\w\[])([A-G](?:#|b)?(?:m|maj|min|dim|aug|sus|add)?[0-9]{0,2}(?:\/[A-G](?:#|b)?)?)(?![\w\]])/g;
     return raw.replace(chordRegex, "[$1]");
   };
 
-    
   const handlePasteAndFormat = async () => {
     try {
       const clipText = await navigator.clipboard.readText();
@@ -337,6 +417,49 @@ export default function SetlistManager({
   const handleFormatExistingLyrics = () => {
     if (!formLyrics.trim()) return;
     setFormLyrics(formatRawChordsText(formLyrics));
+  };
+
+  const handleCopySetlistText = async () => {
+    const lines = songs.map((s, idx) => {
+      const mins = Math.floor((s.durationSec || 0) / 60);
+      const secs = String((s.durationSec || 0) % 60).padStart(2, "0");
+      return `${idx + 1}. ${s.title}${s.artist ? ` - ${s.artist}` : ""} (${
+        s.bpm
+      } BPM${s.key ? `, ${s.key}` : ""}) [${mins}:${secs}]`;
+    });
+    const header = `🎵 ${activeSetlist.name} (${songs.length} ${t.tracksCount} - ${totalMins}m ${String(totalSecs).padStart(2, "0")}s)\n`;
+    const fullText = header + "\n" + lines.join("\n");
+    try {
+      await navigator.clipboard.writeText(fullText);
+      alert(t.copiedSetlistMsg);
+    } catch {
+      prompt(t.copiedSetlistMsg, fullText);
+    }
+  };
+
+  const handlePrintStageSetlist = () => {
+    const printWin = window.open("", "_blank");
+    if (!printWin) return;
+    const rows = songs
+      .map(
+        (s, idx) =>
+          `<div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid #000;padding:10px 0;font-family:sans-serif;">
+            <div style="font-size:28px;font-weight:900;">${idx + 1}. ${s.title.toUpperCase()}</div>
+            <div style="font-size:18px;font-weight:700;">${s.key ? `[${s.key}] ` : ""}${s.bpm} BPM</div>
+          </div>`
+      )
+      .join("");
+    printWin.document.write(
+      `<html><head><title>${activeSetlist.name}</title></head><body style="padding:24px;color:#000;background:#fff;">
+        <h1 style="font-family:sans-serif;font-size:22px;margin-bottom:16px;border-bottom:4px solid #000;padding-bottom:8px;">
+          ${activeSetlist.name.toUpperCase()} — ${songs.length} ${t.tracksCount.toUpperCase()} (${totalMins}m)
+        </h1>
+        ${rows}
+      </body></html>`
+    );
+    printWin.document.close();
+    printWin.focus();
+    printWin.print();
   };
 
   const insertTokenInLyrics = (token: string) => {
@@ -466,6 +589,7 @@ export default function SetlistManager({
     if (songs.length === 0) return;
     const nextIdx = (activeSongIndex + 1) % songs.length;
     setSelectedSongId(songs[nextIdx].id);
+    setTransposeSemitones(0);
     if (lyricsContainerRef.current) lyricsContainerRef.current.scrollTop = 0;
   };
 
@@ -473,6 +597,7 @@ export default function SetlistManager({
     if (songs.length === 0) return;
     const prevIdx = (activeSongIndex - 1 + songs.length) % songs.length;
     setSelectedSongId(songs[prevIdx].id);
+    setTransposeSemitones(0);
     if (lyricsContainerRef.current) lyricsContainerRef.current.scrollTop = 0;
   };
 
@@ -494,6 +619,10 @@ export default function SetlistManager({
                 /^(intro|strofa|ritornello|bridge|solo|finale|verse|chorus|outro)/i.test(
                   inner
                 );
+              const displayTag =
+                !isNote && !isSection
+                  ? `[${transposeSingleChord(inner, transposeSemitones)}]`
+                  : part;
               return (
                 <span
                   key={pIdx}
@@ -505,7 +634,7 @@ export default function SetlistManager({
                       : "bg-amber-300/20 text-amber-300"
                   }`}
                 >
-                  {part}
+                  {displayTag}
                 </span>
               );
             }
@@ -611,7 +740,7 @@ export default function SetlistManager({
             <span className="text-xs text-zinc-500">s</span>
           </div>
 
-                            <a
+          <a
             href={(() => {
               if (!formTitle.trim()) return "#";
               const u = new URL("https://google.com");
@@ -636,8 +765,6 @@ export default function SetlistManager({
             <Search className="h-3.5 w-3.5" />
             <span>{t.btnSearchOnline}</span>
           </a>
-
-
 
           <button
             type="button"
@@ -734,20 +861,35 @@ export default function SetlistManager({
     );
   }
   if (viewMode === "live" && activeSong) {
+    const transposedKey = activeSong.key
+      ? transposeSingleChord(activeSong.key, transposeSemitones)
+      : "";
+    const fontSizeClass =
+      liveFontStep === 0
+        ? "text-sm sm:text-base"
+        : liveFontStep === 2
+        ? "text-xl sm:text-3xl"
+        : "text-base sm:text-xl";
+
     return (
       <div className="flex flex-col rounded-2xl border border-emerald-400/40 bg-zinc-900/95 p-3.5 sm:p-5 space-y-3 min-h-[75vh] pb-24">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-3">
           <div className="min-w-0">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="rounded bg-emerald-400/20 px-2 py-0.5 font-mono text-xs font-black text-emerald-400">
                 #{activeSongIndex + 1}/{songs.length}
               </span>
               <span className="font-mono text-xs font-bold text-zinc-400">
                 {activeSong.bpm} BPM • {activeSong.timeSignature}
               </span>
-              {activeSong.key && (
+              {transposedKey && (
                 <span className="rounded bg-amber-300/20 px-2 py-0.5 font-mono text-xs font-bold text-amber-300">
-                  {activeSong.key}
+                  {transposedKey}
+                </span>
+              )}
+              {isWakeLocked && (
+                <span className="rounded bg-sky-400/15 border border-sky-400/30 px-2 py-0.5 text-[10px] font-bold text-sky-300">
+                  ☀️ {t.wakeLockActive}
                 </span>
               )}
             </div>
@@ -756,7 +898,59 @@ export default function SetlistManager({
             </h2>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {/* Trasposizione Accordi -1 / 0 / +1 */}
+            <div className="flex items-center gap-1 rounded-xl bg-zinc-950 border border-zinc-700 px-2 py-1">
+              <span className="text-[10px] font-bold text-zinc-400">
+                {t.transposeLabel}
+              </span>
+              <button
+                type="button"
+                onClick={() => setTransposeSemitones((s) => Math.max(-6, s - 1))}
+                className="rounded bg-zinc-800 hover:bg-zinc-700 px-1.5 py-0.5 font-mono text-xs font-black text-amber-300"
+              >
+                -1
+              </button>
+              <button
+                type="button"
+                onClick={() => setTransposeSemitones(0)}
+                className="font-mono text-xs font-bold text-white px-1"
+              >
+                {transposeSemitones > 0
+                  ? `+${transposeSemitones}`
+                  : transposeSemitones}
+              </button>
+              <button
+                type="button"
+                onClick={() => setTransposeSemitones((s) => Math.min(6, s + 1))}
+                className="rounded bg-zinc-800 hover:bg-zinc-700 px-1.5 py-0.5 font-mono text-xs font-black text-amber-300"
+              >
+                +1
+              </button>
+            </div>
+
+            {/* Zoom Font Rapido A- / A+ */}
+            <div className="flex items-center gap-1 rounded-xl bg-zinc-950 border border-zinc-700 px-2 py-1">
+              <button
+                type="button"
+                onClick={() =>
+                  setLiveFontStep((f) => (f > 0 ? ((f - 1) as 0 | 1 | 2) : 0))
+                }
+                className="rounded bg-zinc-800 hover:bg-zinc-700 px-1.5 py-0.5 text-xs font-black text-zinc-200"
+              >
+                A-
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setLiveFontStep((f) => (f < 2 ? ((f + 1) as 0 | 1 | 2) : 2))
+                }
+                className="rounded bg-zinc-800 hover:bg-zinc-700 px-1.5 py-0.5 text-xs font-black text-zinc-200"
+              >
+                A+
+              </button>
+            </div>
+
             <button
               type="button"
               onClick={() => setAutoScroll(!autoScroll)}
@@ -778,7 +972,7 @@ export default function SetlistManager({
                   step={1}
                   value={scrollSpeed}
                   onChange={(e) => setScrollSpeed(Number(e.target.value))}
-                  className="w-24 accent-emerald-400"
+                  className="w-20 accent-emerald-400"
                 />
                 <span className="font-mono text-xs font-bold text-emerald-400 w-4 text-center">
                   {scrollSpeed}
@@ -800,6 +994,7 @@ export default function SetlistManager({
               onClick={() => {
                 setIsPlaying(false);
                 setAutoScroll(false);
+                setTransposeSemitones(0);
                 setViewMode("list");
               }}
               className="flex items-center gap-1 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 px-3 py-2 text-xs font-bold text-white"
@@ -812,7 +1007,7 @@ export default function SetlistManager({
 
         <div
           ref={lyricsContainerRef}
-          className="flex-1 overflow-y-auto whitespace-pre-wrap font-mono text-base sm:text-xl leading-relaxed text-zinc-100 pr-2 max-h-[60vh] space-y-1.5"
+          className={`flex-1 overflow-y-auto whitespace-pre-wrap font-mono ${fontSizeClass} leading-relaxed text-zinc-100 pr-2 max-h-[60vh] space-y-1.5`}
         >
           {renderFormattedLyrics(activeSong.lyrics)}
         </div>
@@ -1004,13 +1199,37 @@ export default function SetlistManager({
           )}
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="font-mono text-[11px] font-bold text-zinc-400">
             {songs.length} {t.tracksCount} • {t.totalTime}:{" "}
             <strong className="text-emerald-400">
               {totalMins}m {String(totalSecs).padStart(2, "0")}s
             </strong>
           </span>
+
+          {songs.length > 0 && (
+            <>
+              <button
+                type="button"
+                onClick={handleCopySetlistText}
+                title={t.copySetlistBtn}
+                className="flex items-center gap-1 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 px-2.5 py-2 text-xs font-bold text-zinc-200"
+              >
+                <Share2 className="h-3.5 w-3.5 text-sky-400" />
+                <span className="hidden sm:inline">{t.copySetlistBtn}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handlePrintStageSetlist}
+                title={t.printSetlistBtn}
+                className="flex items-center gap-1 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 px-2.5 py-2 text-xs font-bold text-zinc-200"
+              >
+                <Printer className="h-3.5 w-3.5 text-amber-300" />
+                <span className="hidden sm:inline">{t.printSetlistBtn}</span>
+              </button>
+            </>
+          )}
 
           <button
             type="button"
@@ -1041,6 +1260,7 @@ export default function SetlistManager({
                 onClick={() => {
                   setSelectedSongId(song.id);
                   setAutoScroll(false);
+                  setTransposeSemitones(0);
                   setViewMode("live");
                   if (lyricsContainerRef.current) {
                     lyricsContainerRef.current.scrollTop = 0;
