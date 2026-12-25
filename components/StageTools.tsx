@@ -29,8 +29,14 @@ const NOTE_NAMES = [
   "B",
 ];
 
+type UtilitySubTab = "metronome" | "tuner" | "clock" | "db";
+
 const TEXTS = {
   it: {
+    tabMetronome: "Metronomo",
+    tabTuner: "Accordatore",
+    tabClock: "Orologio Live",
+    tabDb: "Fonometro dB",
     metronomeTitle: "Metronomo Palco",
     tapBtn: "TAP TEMPO",
     startBtn: "AVVIA CLICK",
@@ -58,6 +64,10 @@ const TEXTS = {
     dbNote: "Misurazione indicativa tramite microfono dispositivo.",
   },
   en: {
+    tabMetronome: "Metronome",
+    tabTuner: "Tuner",
+    tabClock: "Stage Clock",
+    tabDb: "dB Meter",
     metronomeTitle: "Stage Metronome",
     tapBtn: "TAP TEMPO",
     startBtn: "START CLICK",
@@ -141,12 +151,14 @@ function autoCorrelate(buffer: Float32Array, sampleRate: number): number {
 
   return sampleRate / T0;
 }
+
 interface Props {
   lang?: "it" | "en";
 }
 
 export default function StageTools({ lang = "it" }: Props) {
   const t = TEXTS[lang];
+  const [activeSubTab, setActiveSubTab] = useState<UtilitySubTab>("metronome");
 
   // Stati Metronomo
   const [bpm, setBpm] = useState(120);
@@ -383,14 +395,13 @@ export default function StageTools({ lang = "it" }: Props) {
       stopDbMeter();
     };
   }, [stopTuner, stopDbMeter]);
-  // Calcolo minuti rimanenti al coprifuoco
+
   const getCurfewCountdown = () => {
     const [targetH, targetM] = curfewTime.split(":").map(Number);
     if (isNaN(targetH) || isNaN(targetM)) return { diffMin: 0, label: "--:--" };
 
     const target = new Date(nowTime);
     target.setHours(targetH, targetM, 0, 0);
-    // Se l'orario target è dopo mezzanotte (es. 00:30) e ora sono le 22:30, aggiunge 1 giorno
     if (target.getTime() - nowTime.getTime() < -6 * 3600 * 1000) {
       target.setDate(target.getDate() + 1);
     }
@@ -413,11 +424,57 @@ export default function StageTools({ lang = "it" }: Props) {
 
   const countdown = getCurfewCountdown();
 
+  const subTabs: { id: UtilitySubTab; label: string; icon: React.ReactNode }[] =
+    [
+      {
+        id: "metronome",
+        label: t.tabMetronome,
+        icon: <Volume2 className="h-3.5 w-3.5" />,
+      },
+      {
+        id: "tuner",
+        label: t.tabTuner,
+        icon: <Activity className="h-3.5 w-3.5" />,
+      },
+      {
+        id: "clock",
+        label: t.tabClock,
+        icon: <Clock className="h-3.5 w-3.5" />,
+      },
+      {
+        id: "db",
+        label: t.tabDb,
+        icon: <Gauge className="h-3.5 w-3.5" />,
+      },
+    ];
+
   return (
     <div className="space-y-4 pb-24">
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* Sezione Metronomo */}
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4 sm:p-5 space-y-4">
+      {/* Selettore a 4 Schede */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 rounded-2xl border border-zinc-800 bg-zinc-900/80 p-1.5">
+        {subTabs.map((tab) => {
+          const isActive = activeSubTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveSubTab(tab.id)}
+              className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 px-3 text-xs font-black transition ${
+                isActive
+                  ? "bg-emerald-400 text-zinc-950 shadow"
+                  : "text-zinc-400 hover:text-white hover:bg-zinc-800/70"
+              }`}
+            >
+              {tab.icon}
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Scheda 1: Metronomo */}
+      {activeSubTab === "metronome" && (
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4 sm:p-6 space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="flex items-center gap-2 text-sm font-black uppercase tracking-wider text-emerald-400">
               <Volume2 className="h-4 w-4" />
@@ -435,7 +492,7 @@ export default function StageTools({ lang = "it" }: Props) {
             </select>
           </div>
 
-          <div className="flex flex-col items-center justify-center rounded-2xl bg-zinc-950 border border-zinc-800 py-5 space-y-3">
+          <div className="flex flex-col items-center justify-center rounded-2xl bg-zinc-950 border border-zinc-800 py-6 space-y-3">
             <div className="flex items-baseline gap-2">
               <span className="font-mono text-5xl sm:text-6xl font-black text-white">
                 {bpm}
@@ -518,8 +575,11 @@ export default function StageTools({ lang = "it" }: Props) {
             </button>
           </div>
         </div>
-        {/* Sezione Accordatore Cromatico */}
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4 sm:p-5 space-y-4">
+      )}
+
+      {/* Scheda 2: Accordatore Cromatico */}
+      {activeSubTab === "tuner" && (
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4 sm:p-6 space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="flex items-center gap-2 text-sm font-black uppercase tracking-wider text-emerald-400">
               <Activity className="h-4 w-4" />
@@ -529,7 +589,7 @@ export default function StageTools({ lang = "it" }: Props) {
             <button
               type="button"
               onClick={tunerActive ? stopTuner : startTuner}
-              className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-black transition ${
+              className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-black transition ${
                 tunerActive
                   ? "bg-red-500 text-white"
                   : "bg-emerald-400 text-zinc-950"
@@ -549,10 +609,10 @@ export default function StageTools({ lang = "it" }: Props) {
             </button>
           </div>
 
-          <div className="flex flex-col items-center justify-center rounded-2xl bg-zinc-950 border border-zinc-800 py-5 space-y-3">
+          <div className="flex flex-col items-center justify-center rounded-2xl bg-zinc-950 border border-zinc-800 py-7 space-y-4">
             <div className="flex items-baseline gap-1">
               <span
-                className={`font-mono text-5xl sm:text-6xl font-black ${
+                className={`font-mono text-6xl sm:text-7xl font-black ${
                   detectedNote === "--"
                     ? "text-zinc-600"
                     : Math.abs(centsOff) <= 5
@@ -562,13 +622,13 @@ export default function StageTools({ lang = "it" }: Props) {
               >
                 {detectedNote}
               </span>
-              <span className="font-mono text-xl font-bold text-zinc-400">
+              <span className="font-mono text-2xl font-bold text-zinc-400">
                 {detectedOctave}
               </span>
             </div>
 
-            <div className="w-4/5 space-y-1.5">
-              <div className="relative h-2.5 w-full rounded-full bg-zinc-800 overflow-hidden">
+            <div className="w-4/5 space-y-2">
+              <div className="relative h-3 w-full rounded-full bg-zinc-800 overflow-hidden">
                 <div className="absolute left-1/2 top-0 bottom-0 w-0.5 bg-emerald-400 -translate-x-1/2" />
                 {detectedNote !== "--" && (
                   <div
@@ -582,7 +642,7 @@ export default function StageTools({ lang = "it" }: Props) {
                 )}
               </div>
 
-              <div className="flex justify-between text-[11px] font-mono text-zinc-400">
+              <div className="flex justify-between text-xs font-mono text-zinc-400">
                 <span>-50c</span>
                 <span className="font-bold text-zinc-200">
                   {detectedNote === "--"
@@ -604,36 +664,36 @@ export default function StageTools({ lang = "it" }: Props) {
             )}
           </div>
         </div>
-      </div>
-      {/* Seconda riga Utility: Orologio Palco / Coprifuoco + Fonometro dB */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* Orologio Palco & Timer Coprifuoco */}
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4 sm:p-5 space-y-3">
+      )}
+
+      {/* Scheda 3: Orologio Palco & Timer Coprifuoco */}
+      {activeSubTab === "clock" && (
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4 sm:p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="flex items-center gap-2 text-sm font-black uppercase tracking-wider text-emerald-400">
               <Clock className="h-4 w-4" />
               <span>{t.showClockTitle}</span>
             </h3>
 
-            <div className="flex items-center gap-1.5">
-              <span className="text-[11px] font-bold text-zinc-400">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-bold text-zinc-400">
                 {t.curfewLabel}
               </span>
               <input
                 type="time"
                 value={curfewTime}
                 onChange={(e) => setCurfewTime(e.target.value)}
-                className="rounded-xl bg-zinc-950 border border-zinc-700 px-2.5 py-1 font-mono text-xs font-bold text-white"
+                className="rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-1.5 font-mono text-sm font-bold text-white"
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 rounded-2xl bg-zinc-950 border border-zinc-800 p-4 items-center">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-2xl bg-zinc-950 border border-zinc-800 p-6 items-center text-center sm:text-left">
             <div>
-              <p className="text-[10px] font-bold uppercase text-zinc-500">
+              <p className="text-xs font-bold uppercase text-zinc-500">
                 LIVE TIME
               </p>
-              <p className="font-mono text-2xl sm:text-3xl font-black text-white">
+              <p className="font-mono text-4xl sm:text-5xl font-black text-white mt-1">
                 {nowTime.toLocaleTimeString([], {
                   hour: "2-digit",
                   minute: "2-digit",
@@ -642,12 +702,12 @@ export default function StageTools({ lang = "it" }: Props) {
               </p>
             </div>
 
-            <div className="text-right">
-              <p className="text-[10px] font-bold uppercase text-zinc-500">
+            <div className="sm:text-right">
+              <p className="text-xs font-bold uppercase text-zinc-500">
                 {t.remainingLabel}
               </p>
               <p
-                className={`font-mono text-xl sm:text-2xl font-black ${
+                className={`font-mono text-3xl sm:text-4xl font-black mt-1 ${
                   countdown.diffMin < 0
                     ? "text-red-400"
                     : countdown.diffMin <= 10
@@ -660,23 +720,25 @@ export default function StageTools({ lang = "it" }: Props) {
             </div>
           </div>
         </div>
+      )}
 
-        {/* Fonometro dB Sala / Palco */}
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4 sm:p-5 space-y-3">
+      {/* Scheda 4: Fonometro dB Sala / Palco */}
+      {activeSubTab === "db" && (
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4 sm:p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="flex items-center gap-2 text-sm font-black uppercase tracking-wider text-emerald-400">
               <Gauge className="h-4 w-4" />
               <span>{t.dbTitle}</span>
             </h3>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-2">
               {peakDb > 0 && (
                 <button
                   type="button"
                   onClick={() => setPeakDb(0)}
-                  className="flex items-center gap-1 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 px-2.5 py-1.5 text-[11px] font-bold text-zinc-300"
+                  className="flex items-center gap-1 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 px-3 py-2 text-xs font-bold text-zinc-300"
                 >
-                  <RotateCcw className="h-3 w-3" />
+                  <RotateCcw className="h-3.5 w-3.5" />
                   <span>{t.dbResetPeak}</span>
                 </button>
               )}
@@ -684,7 +746,7 @@ export default function StageTools({ lang = "it" }: Props) {
               <button
                 type="button"
                 onClick={dbActive ? stopDbMeter : startDbMeter}
-                className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-black transition ${
+                className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-black transition ${
                   dbActive
                     ? "bg-red-500 text-white"
                     : "bg-emerald-400 text-zinc-950"
@@ -705,11 +767,11 @@ export default function StageTools({ lang = "it" }: Props) {
             </div>
           </div>
 
-          <div className="rounded-2xl bg-zinc-950 border border-zinc-800 p-4 space-y-2.5">
+          <div className="rounded-2xl bg-zinc-950 border border-zinc-800 p-6 space-y-4">
             <div className="flex items-baseline justify-between">
-              <div className="flex items-baseline gap-1.5">
+              <div className="flex items-baseline gap-2">
                 <span
-                  className={`font-mono text-3xl sm:text-4xl font-black ${
+                  className={`font-mono text-5xl sm:text-6xl font-black ${
                     currentDb >= 98
                       ? "text-red-400"
                       : currentDb >= 85
@@ -719,10 +781,10 @@ export default function StageTools({ lang = "it" }: Props) {
                 >
                   {dbActive ? currentDb : "--"}
                 </span>
-                <span className="text-xs font-black text-zinc-400">dB</span>
+                <span className="text-sm font-black text-zinc-400">dB</span>
               </div>
 
-              <span className="font-mono text-xs font-bold text-zinc-400">
+              <span className="font-mono text-sm font-bold text-zinc-400">
                 {t.dbPeak}:{" "}
                 <strong className="text-amber-300">
                   {peakDb > 0 ? `${peakDb} dB` : "--"}
@@ -730,10 +792,14 @@ export default function StageTools({ lang = "it" }: Props) {
               </span>
             </div>
 
-            <div className="h-2.5 w-full rounded-full bg-zinc-800 overflow-hidden">
+            <div className="h-3.5 w-full rounded-full bg-zinc-800 overflow-hidden">
               <div
                 style={{
-                  width: `${dbActive ? Math.min(100, Math.max(5, ((currentDb - 30) / 95) * 100)) : 0}%`,
+                  width: `${
+                    dbActive
+                      ? Math.min(100, Math.max(5, ((currentDb - 30) / 95) * 100))
+                      : 0
+                  }%`,
                 }}
                 className={`h-full transition-all duration-100 ${
                   currentDb >= 98
@@ -745,10 +811,11 @@ export default function StageTools({ lang = "it" }: Props) {
               />
             </div>
 
-            <p className="text-[11px] text-zinc-500">{t.dbNote}</p>
+            <p className="text-xs text-zinc-500">{t.dbNote}</p>
           </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }
+
