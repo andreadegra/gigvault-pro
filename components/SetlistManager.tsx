@@ -470,6 +470,8 @@ export default function SetlistManager({
     }
     const start = textarea.selectionStart ?? formLyrics.length;
     const end = textarea.selectionEnd ?? formLyrics.length;
+    const prevScrollTop = textarea.scrollTop;
+
     const isSection =
       token.startsWith("[") &&
       (token.includes("Intro") ||
@@ -484,12 +486,14 @@ export default function SetlistManager({
       formLyrics.slice(0, start) + insertion + formLyrics.slice(end);
     setFormLyrics(updated);
 
-    setTimeout(() => {
-      textarea.focus();
+    requestAnimationFrame(() => {
+      textarea.focus({ preventScroll: true });
       const cursorPos = start + insertion.length;
       textarea.setSelectionRange(cursorPos, cursorPos);
-    }, 10);
+      textarea.scrollTop = prevScrollTop;
+    });
   };
+
   const openNewSongEditor = () => {
     setIsPlaying(false);
     setAutoScroll(false);
