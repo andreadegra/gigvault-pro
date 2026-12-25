@@ -36,7 +36,7 @@ const TRANSLATIONS = {
     navGear: "Gear",
     btnExport: "Invia",
     btnImport: "Importa",
-    badgeOffline: "Suite Live All-in-One • 100% Offline",
+    badgeOffline: "Suite Live All-in-One",
     heroTitle1: "Tutto ciò che serve alla tua band,",
     heroTitleHighlight: "pronto sul palco.",
     heroDesc:
@@ -66,7 +66,7 @@ const TRANSLATIONS = {
     navGear: "Gear",
     btnExport: "Export",
     btnImport: "Import",
-    badgeOffline: "All-in-One Live Suite • 100% Offline",
+    badgeOffline: "All-in-One Live Suite",
     heroTitle1: "Everything your band needs,",
     heroTitleHighlight: "stage-ready.",
     heroDesc:
