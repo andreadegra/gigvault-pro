@@ -104,7 +104,8 @@ const TEXTS = {
     cloneSetlist: "Clona",
     copySetlistBtn: "Copia Lista",
     printSetlistBtn: "Stampa Palco",
-    copiedSetlistMsg: "Scaletta copiata! Pronta da incollare su WhatsApp o Borderò.",
+    copiedSetlistMsg:
+      "Scaletta copiata! Pronta da incollare su WhatsApp o Borderò.",
     promptNewSetlist: "Nome nuova scaletta:",
     promptRenameSetlist: "Nuovo nome scaletta:",
     promptCloneSetlist: "Nome della copia:",
@@ -156,7 +157,8 @@ const TEXTS = {
     cloneSetlist: "Clone",
     copySetlistBtn: "Copy List",
     printSetlistBtn: "Stage Print",
-    copiedSetlistMsg: "Setlist copied! Ready to paste on WhatsApp or cue sheet.",
+    copiedSetlistMsg:
+      "Setlist copied! Ready to paste on WhatsApp or cue sheet.",
     promptNewSetlist: "New setlist name:",
     promptRenameSetlist: "Rename setlist:",
     promptCloneSetlist: "Cloned setlist name:",
@@ -217,9 +219,9 @@ export default function SetlistManager({
   const t = TEXTS[lang];
   const [setlists, setSetlists] = useState<Setlist[]>(DEFAULT_SETLISTS);
   const [isLoaded, setIsLoaded] = useState(false);
-  const [showStagePrint, setShowStagePrint] = useState(false);
 
   const [viewMode, setViewMode] = useState<"list" | "editor" | "live">("list");
+  const [showStagePrint, setShowStagePrint] = useState(false);
   const [selectedSongId, setSelectedSongId] = useState<string>("");
 
   const [isPlaying, setIsPlaying] = useState(false);
@@ -283,7 +285,6 @@ export default function SetlistManager({
     if (isLoaded) saveStoreData("setlists", setlists);
   }, [setlists, isLoaded]);
 
-  // Screen Wake Lock automatico nella vista Live
   useEffect(() => {
     let wakeLockSentinel: { release: () => Promise<void> } | null = null;
     const requestWakeLock = async () => {
@@ -294,7 +295,9 @@ export default function SetlistManager({
       try {
         const nav = navigator as unknown as {
           wakeLock?: {
-            request: (type: "screen") => Promise<{ release: () => Promise<void> }>;
+            request: (
+              type: "screen"
+            ) => Promise<{ release: () => Promise<void> }>;
           };
         };
         if (nav.wakeLock) {
@@ -420,6 +423,13 @@ export default function SetlistManager({
     setFormLyrics(formatRawChordsText(formLyrics));
   };
 
+  const totalDurationSec = songs.reduce(
+    (sum, s) => sum + (s.durationSec || 0),
+    0
+  );
+  const totalMins = Math.floor(totalDurationSec / 60);
+  const totalSecs = totalDurationSec % 60;
+
   const handleCopySetlistText = async () => {
     const lines = songs.map((s, idx) => {
       const mins = Math.floor((s.durationSec || 0) / 60);
@@ -439,9 +449,8 @@ export default function SetlistManager({
   };
 
   const handlePrintStageSetlist = () => {
-  setShowStagePrint(true);
-};
-
+    setShowStagePrint(true);
+  };
 
   const insertTokenInLyrics = (token: string) => {
     const textarea = lyricsTextareaRef.current;
@@ -474,7 +483,6 @@ export default function SetlistManager({
       textarea.scrollTop = prevScrollTop;
     });
   };
-
   const openNewSongEditor = () => {
     setIsPlaying(false);
     setAutoScroll(false);
@@ -629,13 +637,82 @@ export default function SetlistManager({
       );
     });
   };
+  const searchHref = formTitle.trim()
+    ? "https://google.com" +
+      encodeURIComponent(
+        [formTitle.trim(), formArtist.trim(), "testo accordi chords"]
+          .filter(Boolean)
+          .join(" ")
+      )
+    : "#";
 
-  const totalDurationSec = songs.reduce(
-    (sum, s) => sum + (s.durationSec || 0),
-    0
-  );
-  const totalMins = Math.floor(totalDurationSec / 60);
-  const totalSecs = totalDurationSec % 60;
+  if (showStagePrint) {
+    return (
+      <div className="fixed inset-0 z-50 overflow-y-auto bg-white text-black p-6 sm:p-10">
+        <style>{`
+          @media print {
+            body * {
+              visibility: hidden !important;
+            }
+            #stage-print-sheet, #stage-print-sheet * {
+              visibility: visible !important;
+            }
+            #stage-print-sheet {
+              position: absolute !important;
+              left: 0 !important;
+              top: 0 !important;
+              width: 100% !important;
+              background: #fff !important;
+              color: #000 !important;
+            }
+          }
+        `}</style>
+
+        <div className="no-print flex items-center justify-between gap-2 border-b-2 border-zinc-300 pb-4 mb-6">
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="flex items-center gap-2 rounded-xl bg-black px-5 py-3 text-sm font-black text-white shadow cursor-pointer"
+          >
+            <Printer className="h-4 w-4" />
+            <span>{t.printSetlistBtn} / PDF</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowStagePrint(false)}
+            className="flex items-center gap-1.5 rounded-xl bg-zinc-200 px-4 py-3 text-sm font-bold text-black cursor-pointer"
+          >
+            <X className="h-4 w-4" />
+            <span>{t.btnCancel}</span>
+          </button>
+        </div>
+
+        <div id="stage-print-sheet" className="max-w-3xl mx-auto">
+          <h1 className="text-2xl sm:text-3xl font-black uppercase border-b-4 border-black pb-3 mb-4">
+            {activeSetlist.name} — {songs.length} {t.tracksCount} ({totalMins}m)
+          </h1>
+
+          <div className="divide-y-2 divide-black">
+            {songs.map((s, idx) => (
+              <div
+                key={s.id}
+                className="flex items-baseline justify-between gap-4 py-3"
+              >
+                <div className="text-2xl sm:text-3xl font-black uppercase">
+                  {idx + 1}. {s.title}
+                </div>
+                <div className="text-base sm:text-lg font-bold font-mono shrink-0">
+                  {s.key ? `[${s.key}] ` : ""}
+                  {s.bpm} BPM
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
   if (viewMode === "editor") {
     return (
       <form
@@ -725,17 +802,8 @@ export default function SetlistManager({
             <span className="text-xs text-zinc-500">s</span>
           </div>
 
-                   <a
-            href={
-              formTitle.trim()
-                ? "https://google.com" +
-                  encodeURIComponent(
-                    [formTitle.trim(), formArtist.trim(), "testo accordi chords"]
-                      .filter(Boolean)
-                      .join(" ")
-                  )
-                : "#"
-            }
+          <a
+            href={searchHref}
             target="_blank"
             rel="noopener noreferrer"
             onClick={(e) => {
@@ -749,7 +817,6 @@ export default function SetlistManager({
             <Search className="h-3.5 w-3.5" />
             <span>{t.btnSearchOnline}</span>
           </a>
-
 
           <button
             type="button"
@@ -783,6 +850,7 @@ export default function SetlistManager({
             <span>{t.btnAddNote}</span>
           </button>
         </div>
+
         <div className="space-y-1.5 rounded-xl border border-zinc-800 bg-zinc-950/80 p-2.5">
           <div className="flex flex-wrap items-center gap-1">
             <span className="text-[10px] font-bold uppercase text-zinc-500 mr-1">
@@ -884,7 +952,6 @@ export default function SetlistManager({
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
-            {/* Trasposizione Accordi -1 / 0 / +1 */}
             <div className="flex items-center gap-1 rounded-xl bg-zinc-950 border border-zinc-700 px-2 py-1">
               <span className="text-[10px] font-bold text-zinc-400">
                 {t.transposeLabel}
@@ -914,7 +981,6 @@ export default function SetlistManager({
               </button>
             </div>
 
-            {/* Zoom Font Rapido A- / A+ */}
             <div className="flex items-center gap-1 rounded-xl bg-zinc-950 border border-zinc-700 px-2 py-1">
               <button
                 type="button"
