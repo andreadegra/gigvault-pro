@@ -725,67 +725,17 @@ export default function SetlistManager({
             <span className="text-xs text-zinc-500">s</span>
           </div>
 
-          <a
-            href={(() => {
-              if (!formTitle.trim()) return "#";
-              const u = new URL("https://google.com");
-              u.searchParams.set(
-                "q",
-                [formTitle.trim(), formArtist.trim(), "testo accordi chords"]
-                  .filter(Boolean)
-                  .join(" ")
-              );
-              return u.toString();
-              if (showStagePrint) {
-  return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-white text-black p-6 sm:p-10">
-      <div className="no-print flex items-center justify-between gap-2 border-b-2 border-zinc-300 pb-4 mb-6">
-        <button
-          type="button"
-          onClick={() => window.print()}
-          className="flex items-center gap-2 rounded-xl bg-black px-5 py-3 text-sm font-black text-white shadow"
-        >
-          <Printer className="h-4 w-4" />
-          <span>{t.printSetlistBtn} / PDF</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setShowStagePrint(false)}
-          className="flex items-center gap-1.5 rounded-xl bg-zinc-200 px-4 py-3 text-sm font-bold text-black"
-        >
-          <X className="h-4 w-4" />
-          <span>{t.btnCancel}</span>
-        </button>
-      </div>
-
-      <div className="max-w-3xl mx-auto">
-        <h1 className="text-2xl sm:text-3xl font-black uppercase border-b-4 border-black pb-3 mb-4">
-          {activeSetlist.name} — {songs.length} {t.tracksCount} ({totalMins}m)
-        </h1>
-
-        <div className="divide-y-2 divide-black">
-          {songs.map((s, idx) => (
-            <div
-              key={s.id}
-              className="flex items-baseline justify-between gap-4 py-3"
-            >
-              <div className="text-2xl sm:text-3xl font-black uppercase">
-                {idx + 1}. {s.title}
-              </div>
-              <div className="text-base sm:text-lg font-bold font-mono shrink-0">
-                {s.key ? `[${s.key}] ` : ""}
-                {s.bpm} BPM
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-            })()}
+                   <a
+            href={
+              formTitle.trim()
+                ? "https://google.com" +
+                  encodeURIComponent(
+                    [formTitle.trim(), formArtist.trim(), "testo accordi chords"]
+                      .filter(Boolean)
+                      .join(" ")
+                  )
+                : "#"
+            }
             target="_blank"
             rel="noopener noreferrer"
             onClick={(e) => {
@@ -799,6 +749,7 @@ export default function SetlistManager({
             <Search className="h-3.5 w-3.5" />
             <span>{t.btnSearchOnline}</span>
           </a>
+
 
           <button
             type="button"
