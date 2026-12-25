@@ -103,7 +103,7 @@ export default function LiveCueApp() {
 
     const timer = setTimeout(() => {
       setShowSplash(false);
-    }, 1250);
+    }, 2550);
     return () => clearTimeout(timer);
   }, []);
 
